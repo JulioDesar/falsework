@@ -53,6 +53,33 @@ A project moves through phases. Each phase has a guide for the agent (`.falsewor
 
 Gates only run in an interactive terminal, so an agent running commands in the background can't answer them. Answers are saved in `.falsework/gates/` as an audit trail.
 
+## Agent hooks
+
+Rules in CI catch problems after the fact. Agent hooks stop them while the agent works. `init` and `sync` register Falsework in `.claude/settings.json`, which Claude Code reads and Cursor and Grok Build import:
+
+| Moment             | What Falsework does                                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Session start      | Tells the agent the current phase, its guide, open exit criteria, rule violations, and its slice                                              |
+| Before a file edit | Blocks protected files (state, gates, phase guides, git hooks, agent settings, Falsework workflows) and source code before Foundation         |
+| Before a command   | Blocks `--no-verify`, `git commit -n`, changing `core.hooksPath`, `disableAllHooks`, shell writes to protected files, and human-only commands |
+| Before finishing   | Refuses to let the agent stop while `falsework check` fails, and tells it what to fix                                                         |
+
+Blocked actions come back to the agent with the reason, so it corrects course instead of failing silently. Hooks fail open on internal errors, so a Falsework bug never freezes your agent. They are removed on eject.
+
+## Slices: one git worktree per piece of work
+
+A git worktree is a second folder of the same repository, checked out on another branch. Falsework uses one per slice of work, so the agent changes a separate copy and your main folder stays untouched until you review and merge. Several agents can work on different slices at once.
+
+```bash
+npx @falsework/cli slice start pdf-export     # ../my-app-slices/pdf-export on branch slice/pdf-export
+# open your agent in that folder; it fills docs/slices/pdf-export.md, then builds and commits
+npx @falsework/cli slice list
+npx @falsework/cli slice finish pdf-export     # verifies: committed, spec complete, rules and commands pass
+npx @falsework/cli slice finish pdf-export --merge   # human: merge, remove worktree and branch
+```
+
+`slice start` copies your local `.env` files into the worktree. Install dependencies there before running the project. Delivery cannot end while a slice is open.
+
 ## Rules enforced in CI
 
 `falsework check` runs in CI (`.github/workflows/falsework.yml`) and fails the build when:
@@ -132,6 +159,7 @@ npx @falsework/cli status
 .
 ├── AGENTS.md              # entry point for every agent; Falsework section removed on eject
 ├── CLAUDE.md, GEMINI.md…  # thin pointers to AGENTS.md
+├── .claude/settings.json  # agent hooks (removed on eject)
 ├── project.yaml           # stack, versions, commands, paths, layer rules, conventions
 ├── docs/
 │   ├── product.md         # problem, users, data, non-goals
@@ -140,6 +168,7 @@ npx @falsework/cli status
 │   ├── conventions.md     # English-only, why-only comments, naming, errors, tests
 │   ├── worklog.md         # session handoff
 │   ├── runbook.md         # deploy, rollback, incidents
+│   ├── slices/            # one spec per slice of work
 │   └── decisions/         # ADRs; every dependency must be listed in one
 ├── .falsework/            # removed on eject: state, phase guides, checklists, gate answers
 ├── .githooks/commit-msg   # Conventional Commits, generated from project.yaml
@@ -152,7 +181,9 @@ Run `init` in a project that already has code and it is marked **adopted**: the 
 
 ## Limits
 
-Falsework is a guardrail, not DRM. An agent with shell access could edit `.falsework/state.json`. That shows up in the git history, `AGENTS.md` forbids it explicitly, and gate answers are timestamped. Treat a commit that touches `.falsework/` without a human as a red flag in review.
+Falsework is a guardrail, not DRM. Agent hooks block the obvious ways to edit `.falsework/state.json` or skip checks, but an agent with a shell can still find a creative path (a script that writes the file indirectly, for example). Those changes show up in the git history, and gate answers are timestamped. Treat a commit that touches `.falsework/` without a human as a red flag in review.
+
+Hooks run through `npx`, which adds a fraction of a second per tool call after the first download. In Node projects, adding `@falsework/cli` as a dev dependency makes it faster.
 
 ## Roadmap
 

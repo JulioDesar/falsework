@@ -67,4 +67,6 @@ This project is being built in phases under [Falsework](https://www.npmjs.com/pa
 - Gates (`{{cli}} gate`) are answered by the human, in their own words. **Never answer, draft, suggest or paste gate answers.** Never edit `.falsework/state.json` or `.falsework/gates/`.
 - Checklists in `.falsework/checklists/` are ticked only when the item is verifiably true. Mark an item `- [~] n/a: <reason>` only with the human's agreement.
 - When the exit criteria of the current phase are met, tell the human and ask them to run `{{cli}} advance`.
+- Agent hooks enforce these rules: edits to protected files and human-only commands are blocked, and you cannot finish a task while `check` fails. If a hook blocks you, follow its message; never try to work around it.
+- During Delivery, work happens in slices: one git worktree and branch per slice (`slice/<name>`), with a spec in `docs/slices/<name>.md`. Stay inside your slice. Only the human merges (`{{cli}} slice finish <name> --merge`).
 <!-- falsework:end -->

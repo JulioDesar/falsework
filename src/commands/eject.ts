@@ -1,5 +1,6 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
+import { CLAUDE_SETTINGS, removeAgentHooks } from "../core/agent-hooks.js";
 import { CLI, loadContext } from "../core/context.js";
 import { FalseworkError } from "../core/errors.js";
 import { exists, readTextIfExists, writeText } from "../core/fs.js";
@@ -25,6 +26,27 @@ export interface EjectOptions {
   force: boolean;
 }
 
+async function removeTemporaryFiles(root: string): Promise<string[]> {
+  const removed: string[] = [];
+  for (const path of TEMPORARY_FILES) {
+    if (exists(join(root, path))) {
+      await rm(join(root, path), { recursive: true, force: true });
+      removed.push(path);
+    }
+  }
+  const agentsPath = join(root, "AGENTS.md");
+  const agents = await readTextIfExists(agentsPath);
+  if (agents !== null && BLOCK.test(agents)) {
+    await writeText(agentsPath, stripFalseworkBlock(agents));
+    removed.push("AGENTS.md → Falsework section");
+  }
+
+  if (await removeAgentHooks(root)) {
+    removed.push(`${CLAUDE_SETTINGS} → Falsework hooks`);
+  }
+  return removed;
+}
+
 export async function eject(options: EjectOptions, prompter: Prompter, now = new Date()): Promise<void> {
   const context = await loadContext(options.directory);
   if (context.state.stage !== "complete" && !options.force) {
@@ -40,19 +62,7 @@ export async function eject(options: EjectOptions, prompter: Prompter, now = new
     await runGate(context, "graduation", prompter, now);
   }
 
-  const removed: string[] = [];
-  for (const path of TEMPORARY_FILES) {
-    if (exists(join(context.root, path))) {
-      await rm(join(context.root, path), { recursive: true, force: true });
-      removed.push(path);
-    }
-  }
-  const agentsPath = join(context.root, "AGENTS.md");
-  const agents = await readTextIfExists(agentsPath);
-  if (agents !== null && BLOCK.test(agents)) {
-    await writeText(agentsPath, stripFalseworkBlock(agents));
-    removed.push("AGENTS.md → Falsework section");
-  }
+  const removed = await removeTemporaryFiles(context.root);
 
   heading("Falsework removed");
   for (const path of removed) {

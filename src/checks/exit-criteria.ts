@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { loadAdrs } from "../core/adr.js";
 import type { ProjectContext } from "../core/context.js";
 import { exists, listFiles, readTextIfExists } from "../core/fs.js";
+import { isGitRepository, listWorktrees } from "../core/git.js";
 import { meaningful, undecidedFields } from "../core/manifest.js";
 import type { PhaseId } from "../core/phases.js";
 import { FALSEWORK_DIR } from "../core/state.js";
@@ -24,7 +25,7 @@ export interface CriteriaOptions {
   runCommands: boolean;
 }
 
-async function documentComplete(root: string, file: string): Promise<CheckResult> {
+export async function documentComplete(root: string, file: string): Promise<CheckResult> {
   const text = await readTextIfExists(join(root, file));
   const title = `${file} is complete`;
   if (text === null) {
@@ -116,7 +117,7 @@ function fileExists(root: string, file: string): CheckResult {
   return result(`file:${file}`, `${file} exists`, exists(join(root, file)) ? [] : [`${file} is missing`], "pending");
 }
 
-function commandsPass(context: ProjectContext, options: CriteriaOptions): CheckResult {
+export function commandsPass(context: ProjectContext, options: CriteriaOptions): CheckResult {
   const title = "lint, typecheck, test and build commands pass";
   if (!options.runCommands) {
     return skipped("commands", title, "Runs during `advance`.");
@@ -140,6 +141,18 @@ function commandsPass(context: ProjectContext, options: CriteriaOptions): CheckR
     }
   }
   return result("commands", title, problems, "pending");
+}
+
+function noOpenSlices(root: string): CheckResult {
+  const open = isGitRepository(root)
+    ? listWorktrees(root).filter((worktree) => worktree.branch.startsWith("slice/"))
+    : [];
+  return result(
+    "slices",
+    "No slice is left open",
+    open.map((worktree) => `${worktree.branch} at ${worktree.path}: finish or remove it`),
+    "pending",
+  );
 }
 
 export async function exitCriteria(
@@ -166,10 +179,15 @@ export async function exitCriteria(
       await checklistComplete(root, "security"),
       ...(context.state.profile === "regulated" ? [await checklistComplete(root, "compliance")] : []),
     ],
-    delivery: async () => [await checklistComplete(root, "delivery"), commandsPass(context, options)],
+    delivery: async () => [
+      await checklistComplete(root, "delivery"),
+      noOpenSlices(root),
+      commandsPass(context, options),
+    ],
     release: async () => [
       await documentComplete(root, "docs/runbook.md"),
       await checklistComplete(root, "release"),
+      noOpenSlices(root),
       commandsPass(context, options),
     ],
   };

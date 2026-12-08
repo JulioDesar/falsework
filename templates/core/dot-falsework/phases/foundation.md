@@ -11,6 +11,10 @@
 5. Create the folder structure for the layers in `project.yaml`, plus one trivial passing test that proves the test runner works.
 6. Install dependencies and run every command until all pass.
 
+## Note
+
+From this phase on, the human can isolate work in slices (`npx @falsework/cli slice start <name>`), each in its own git worktree. See `.falsework/phases/delivery.md`.
+
 ## Do not
 
 - Do not implement features. A health check endpoint or an empty entry point is fine.

@@ -7,6 +7,7 @@ import { listFiles, readTextIfExists } from "../core/fs.js";
 import { undecidedFields } from "../core/manifest.js";
 import { isPast } from "../core/phases.js";
 import { AGENT_FILES } from "../core/agent-files.js";
+import { CLAUDE_SETTINGS, agentHooksInstalled, usesAgentHooks } from "../core/agent-hooks.js";
 import { COMMIT_HOOK, commitHookUpToDate } from "../core/commit-hook.js";
 import { checkCodeRules } from "./code-rules.js";
 import { result, skipped, type CheckResult } from "./result.js";
@@ -106,7 +107,10 @@ async function checkAgentFiles(context: ProjectContext): Promise<CheckResult> {
       problems.push(`${file} is missing or does not point to AGENTS.md; run \`falsework sync\``);
     }
   }
-  return result("agent-files", "Agent instruction files point to AGENTS.md", problems);
+  if (usesAgentHooks(context.state.agentTargets) && !(await agentHooksInstalled(context.root))) {
+    problems.push(`${CLAUDE_SETTINGS} is missing the Falsework agent hooks; run \`falsework sync\``);
+  }
+  return result("agent-files", "Agent instruction files and hooks are in place", problems);
 }
 
 async function checkCommitHook(context: ProjectContext): Promise<CheckResult> {

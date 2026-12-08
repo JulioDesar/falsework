@@ -4,16 +4,19 @@ Instructions for AI agents working on the Falsework CLI itself.
 
 ## Layout
 
-| Path                 | Purpose                                                                    |
-| -------------------- | -------------------------------------------------------------------------- |
-| `src/cli.ts`         | Argument parsing and command dispatch                                      |
-| `src/commands/`      | One file per command                                                       |
-| `src/core/`          | Manifest, state, phases, gates, ADRs, templates, filesystem, UI            |
-| `src/checks/`        | Invariant rules (`invariants.ts`, `code-rules.ts`) and phase exit criteria |
-| `src/presets/`       | Stack presets                                                              |
-| `templates/core/`    | Files written by `init`. Path segments starting with `dot-` become `.`     |
-| `templates/presets/` | Files written by `preset <name>`                                           |
-| `test/`              | Vitest tests; `lifecycle.test.ts` covers init → eject                      |
+| Path                    | Purpose                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------ |
+| `src/cli.ts`            | Argument parsing and command dispatch                                                |
+| `src/commands/`         | One file per command                                                                 |
+| `src/core/`             | Manifest, state, phases, gates, ADRs, templates, filesystem, UI                      |
+| `src/checks/`           | Invariant rules (`invariants.ts`, `code-rules.ts`) and phase exit criteria           |
+| `src/presets/`          | Stack presets                                                                        |
+| `templates/core/`       | Files written by `init`. Path segments starting with `dot-` become `.`               |
+| `templates/presets/`    | Files written by `preset <name>`                                                     |
+| `src/core/guard.ts`     | What agent hooks block: protected paths and commands                                 |
+| `src/commands/hook.ts`  | Agent hook protocol (Claude Code format, stdin JSON, exit code 2)                    |
+| `src/commands/slice.ts` | Slices on git worktrees                                                              |
+| `test/`                 | Vitest tests; `lifecycle.test.ts` covers init → eject, `slice.test.ts` uses real git |
 
 ## Commands
 

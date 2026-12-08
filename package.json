@@ -1,6 +1,6 @@
 {
   "name": "@falsework/cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Temporary structure that keeps humans and AI agents on track while a project is built, then gets out of the way.",
   "keywords": [
     "scaffold",

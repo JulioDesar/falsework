@@ -5,8 +5,10 @@ import { advance } from "./commands/advance.js";
 import { check } from "./commands/check.js";
 import { eject } from "./commands/eject.js";
 import { gate } from "./commands/gate.js";
+import { hook } from "./commands/hook.js";
 import { init } from "./commands/init.js";
 import { preset } from "./commands/preset.js";
+import { slice } from "./commands/slice.js";
 import { status } from "./commands/status.js";
 import { sync } from "./commands/sync.js";
 import { FalseworkError } from "./core/errors.js";
@@ -27,7 +29,11 @@ Commands
   advance              Move to the next phase when its exit criteria are met
   adr <title>          Create a new architecture decision record
   preset <name>        Apply a stack preset (available: typescript)
-  sync                 Regenerate agent instruction files that point to AGENTS.md
+  slice start <name>   Open a git worktree and branch for one slice of work
+  slice list           Show open slices
+  slice finish <name>  Verify a slice; with --merge, merge it and remove the worktree
+  sync                 Regenerate agent files, agent hooks and the commit hook
+  hook <event>         Entry point for agent hooks (session-start, pre-tool-use, stop)
   eject                Remove the falsework after the final gate
 
 Options
@@ -39,7 +45,8 @@ Options
   -y, --yes            init: accept defaults without prompting
   --json               check: machine-readable output
   --exit               check: also show the exit criteria of the current phase
-  --no-run             advance: do not run the project's commands
+  --no-run             advance, slice finish: do not run the project's commands
+  --merge              slice finish: merge the slice after it passes (human only)
   --deps <list>        adr: dependencies introduced by the decision
   --force              preset: apply before foundation; eject: skip remaining phases
   -h, --help           Show this help
@@ -62,6 +69,7 @@ function parse(argv: string[]) {
       "no-run": { type: "boolean", default: false },
       deps: { type: "string" },
       force: { type: "boolean", default: false },
+      merge: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
       version: { type: "boolean", short: "v", default: false },
     },
@@ -110,6 +118,15 @@ const COMMANDS: Record<string, Handler> = {
   advance: ({ values }) => advance({ directory: values.cwd, runCommands: !values["no-run"] }),
   adr: done(({ values, positionals }) => adr(values.cwd, positionals.slice(1).join(" ") || undefined, values.deps)),
   preset: done(({ values, positionals }) => preset(values.cwd, positionals[1], values.force)),
+  slice: ({ values, positionals }) =>
+    slice({
+      directory: values.cwd,
+      action: positionals[1],
+      name: positionals.slice(2).join(" ") || undefined,
+      merge: values.merge,
+      runCommands: !values["no-run"],
+    }),
+  hook: ({ values, positionals }) => hook(positionals[1], values.cwd),
   sync: done(({ values }) => sync(values.cwd, values.agents)),
   eject: done(({ values }) =>
     withPrompter((prompter) => eject({ directory: values.cwd, force: values.force }, prompter)),
