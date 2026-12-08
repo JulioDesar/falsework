@@ -1,0 +1,2 @@
+# Every environment variable the application reads, with a fake example value.
+# Copy to .env for local development. Never commit real values.

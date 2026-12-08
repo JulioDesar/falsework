@@ -1,0 +1,40 @@
+# AGENTS.md
+
+Instructions for AI agents working on the Falsework CLI itself.
+
+## Layout
+
+| Path                 | Purpose                                                                    |
+| -------------------- | -------------------------------------------------------------------------- |
+| `src/cli.ts`         | Argument parsing and command dispatch                                      |
+| `src/commands/`      | One file per command                                                       |
+| `src/core/`          | Manifest, state, phases, gates, ADRs, templates, filesystem, UI            |
+| `src/checks/`        | Invariant rules (`invariants.ts`, `code-rules.ts`) and phase exit criteria |
+| `src/presets/`       | Stack presets                                                              |
+| `templates/core/`    | Files written by `init`. Path segments starting with `dot-` become `.`     |
+| `templates/presets/` | Files written by `preset <name>`                                           |
+| `test/`              | Vitest tests; `lifecycle.test.ts` covers init → eject                      |
+
+## Commands
+
+- Install: `npm install`
+- Typecheck: `npm run typecheck`
+- Lint: `npm run lint`
+- Test: `npm test`
+- Build: `npm run build`
+- Format: `npm run format`
+
+## Rules
+
+This project follows the rules it enforces:
+
+- English only. No comments that restate the code; comments only explain _why_. No commented-out code.
+- Every behavior change ships with a test. Template changes are covered by `test/lifecycle.test.ts`.
+- The only runtime dependency is `yaml`. Adding another requires a strong reason in the pull request.
+- Keep functions small: ESLint enforces complexity 10, 60 lines per function, 300 lines per file.
+- Templates are written for agents that know nothing about the project. Be explicit, short and imperative.
+- A new rule needs both an instruction in the templates and an automated check. Instructions alone are not enough.
+
+## Done means
+
+`npm run typecheck && npm run lint && npm test` pass, and `README.md` reflects any user-visible change.

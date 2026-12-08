@@ -1,0 +1,8 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "files": ["{{source}}/**", "{{tests}}/**"],
+  "ignorePaths": ["node_modules", "dist", "coverage"],
+  "dictionaries": ["typescript", "node", "npm", "softwareTerms"],
+  "words": []
+}

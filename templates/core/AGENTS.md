@@ -1,0 +1,69 @@
+# AGENTS.md
+
+Instructions for AI coding agents working on **{{name}}**. Humans should read it too.
+
+## Sources of truth
+
+| What                                          | Where                  |
+| --------------------------------------------- | ---------------------- |
+| Product scope, users, data, non-goals         | `docs/product.md`      |
+| Stack, versions, commands, paths, layer rules | `project.yaml`         |
+| Components and data flow                      | `docs/architecture.md` |
+| Domain vocabulary                             | `docs/glossary.md`     |
+| Coding conventions                            | `docs/conventions.md`  |
+| Decisions and their reasons                   | `docs/decisions/`      |
+| Current work and next steps                   | `docs/worklog.md`      |
+| Deploy, rollback, incidents                   | `docs/runbook.md`      |
+
+Read only what the task needs. If two sources disagree, stop and ask. Do not pick one silently.
+
+## Ground rules
+
+1. **Never guess.** If something is not in the sources above, ask the human.
+2. **Use the commands in `project.yaml` exactly.** Do not invent scripts or flags.
+3. **Verify before you use.** Before importing a library, confirm it is declared in the dependency manifest and lockfile. Before calling an internal function, open its file and read the signature.
+4. **No dependency without a decision.** A new dependency needs an accepted ADR in `docs/decisions/` that lists it under `dependencies`. Propose the ADR first.
+5. **Respect the layers.** `project.yaml` → `architecture.forbidden` lists imports that must never happen.
+6. **One concept, one name.** Use the vocabulary in `docs/glossary.md`. Add new terms there before using them in code.
+7. **Stay in scope.** Change only what the task needs. No drive-by refactors, no speculative abstractions.
+
+## Code standards
+
+- **English only:** code, identifiers, file names, commit messages, technical docs.
+- **No comments that restate the code.** Rename instead. A comment is allowed only to explain _why_: a non-obvious constraint, a workaround (with a link), a legal or regulatory requirement.
+- **No commented-out code.** Version control remembers it.
+- **No bare TODOs.** Use `TODO(#123)` or `TODO(PROJ-123)`.
+- **Small files.** Stay under `conventions.maxFileLines` in `project.yaml`.
+- **Every behavior change ships with a test.**
+- **Commits follow Conventional Commits:** `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`.
+
+Full details: `docs/conventions.md`.
+
+## Definition of done
+
+A task is done only when:
+
+- the `lint`, `typecheck` and `test` commands in `project.yaml` pass;
+- every doc affected by the change is updated;
+- `docs/worklog.md` records what changed and what comes next.
+
+Never report a task as done while a check fails. Report the failure instead.
+
+## Session protocol
+
+- **Start:** read `docs/worklog.md`.
+- **End:** update `docs/worklog.md` (Done, In progress, Next, Open questions).
+
+<!-- falsework:begin -->
+
+## Falsework (temporary)
+
+This project is being built in phases under [Falsework](https://www.npmjs.com/package/@falsework/cli). This section is removed on eject.
+
+- At session start, run `{{cli}} status` and read `.falsework/phases/<current-phase>.md`.
+- Work only on what the current phase allows. Source files before the `foundation` phase fail CI.
+- Run `{{cli}} check` before reporting a task as done.
+- Gates (`{{cli}} gate`) are answered by the human, in their own words. **Never answer, draft, suggest or paste gate answers.** Never edit `.falsework/state.json` or `.falsework/gates/`.
+- Checklists in `.falsework/checklists/` are ticked only when the item is verifiably true. Mark an item `- [~] n/a: <reason>` only with the human's agreement.
+- When the exit criteria of the current phase are met, tell the human and ask them to run `{{cli}} advance`.
+<!-- falsework:end -->

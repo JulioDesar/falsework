@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { matchesPattern, slugify } from "../src/core/adr.js";
+import { checklistProblems } from "../src/checks/exit-criteria.js";
+import { stripFalseworkBlock } from "../src/commands/eject.js";
+import { normalizeManifest } from "../src/core/manifest.js";
+import { isPast, nextStage, phasesFor } from "../src/core/phases.js";
+import { render, targetPath } from "../src/core/templates.js";
+import { packageManager, renderCiWorkflow } from "../src/presets/package-manager.js";
+
+describe("phases", () => {
+  it("skips hardening and release for prototypes", () => {
+    expect(phasesFor("prototype")).toEqual(["discovery", "architecture", "foundation", "delivery"]);
+    expect(nextStage("foundation", "prototype")).toBe("delivery");
+    expect(nextStage("delivery", "prototype")).toBe("complete");
+  });
+
+  it("orders stages", () => {
+    expect(isPast("foundation", "architecture")).toBe(true);
+    expect(isPast("architecture", "architecture")).toBe(false);
+    expect(isPast("complete", "release")).toBe(true);
+  });
+});
+
+describe("templates", () => {
+  it("maps dot- segments to dotfiles", () => {
+    expect(targetPath("dot-github/workflows/ci.yml")).toBe(".github/workflows/ci.yml");
+    expect(targetPath("docs/dot-keep")).toBe("docs/.keep");
+  });
+
+  it("renders known variables and leaves others intact", () => {
+    expect(render("{{name}} ${{ secrets.TOKEN }} {{missing}}", { name: "app" })).toBe(
+      "app ${{ secrets.TOKEN }} {{missing}}",
+    );
+  });
+});
+
+describe("adr helpers", () => {
+  it("slugifies titles with accents", () => {
+    expect(slugify("Usar PostgreSQL & Prisma (versão 6)")).toBe("usar-postgresql-prisma-versao-6");
+  });
+
+  it("matches wildcard dependency patterns", () => {
+    expect(matchesPattern("@types/node", "@types/*")).toBe(true);
+    expect(matchesPattern("react-dom", "react")).toBe(false);
+  });
+});
+
+describe("checklists", () => {
+  it("reports unchecked items and n/a without reason", () => {
+    const text = ["- [x] done", "- [ ] open item", "- [~] n/a: no uploads", "- [~] skipped"].join("\n");
+    expect(checklistProblems(text, "security")).toEqual([
+      "security:2 open item",
+      "security:4 marked n/a without a reason",
+    ]);
+  });
+});
+
+describe("manifest", () => {
+  it("normalizes paths and reports invalid layer rules", () => {
+    const { manifest, issues } = normalizeManifest({
+      name: "app",
+      paths: { source: "lib" },
+      architecture: { forbidden: [{ from: "domain" }] },
+    });
+    expect(manifest.paths.source).toEqual(["lib"]);
+    expect(manifest.paths.tests).toEqual(["tests"]);
+    expect(issues).toEqual(['architecture.forbidden[0] needs "from" and "to"']);
+  });
+
+  it("requires a name", () => {
+    expect(normalizeManifest({}).issues).toContain("name is required");
+  });
+});
+
+describe("eject", () => {
+  it("removes only the Falsework block from AGENTS.md", () => {
+    const text =
+      "# AGENTS\n\nKeep me.\n\n<!-- falsework:begin -->\n\n## Falsework\nTemporary.\n<!-- falsework:end -->\n";
+    expect(stripFalseworkBlock(text)).toBe("# AGENTS\n\nKeep me.\n");
+  });
+});
+
+describe("package managers", () => {
+  it("renders CI with the declared manager", () => {
+    const workflow = renderCiWorkflow(packageManager("pnpm@9"));
+    expect(workflow).toContain("pnpm/action-setup@v4");
+    expect(workflow).toContain("pnpm install --frozen-lockfile");
+    expect(workflow).toContain("- run: pnpm lint");
+  });
+
+  it("falls back to npm", () => {
+    expect(packageManager("TBD").run("test")).toBe("npm test");
+  });
+});

@@ -1,0 +1,149 @@
+# Falsework
+
+> **falsework** _(n.)_: the temporary structure that holds an arch or a bridge in place while it is built, removed once the structure stands on its own.
+
+Falsework is a CLI that puts that temporary structure around software projects built with AI agents. It keeps **the human** from accepting changes they don't understand, and keeps **the agent** from guessing, drifting and hallucinating. When the project stands on its own, you eject it. The documentation, conventions and quality checks stay.
+
+```bash
+npx @falsework/cli init
+```
+
+## Why
+
+AI agents write code fast. They also invent APIs, add dependencies nobody chose, ignore the architecture between sessions, comment every line, and report "done" while tests fail. People building with them often can't say which language or database their own project uses.
+
+Falsework fixes both sides:
+
+| For the agent                                                                                 | For the human                                                                           |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| One machine-readable source of truth (`project.yaml`): stack, versions, commands, layer rules | Decisions are presented as options and recorded as ADRs                                 |
+| A short `AGENTS.md` that indexes the docs instead of dumping everything                       | Comprehension gates: you can't move on without explaining the project in your own words |
+| A worklog for handoff between sessions                                                        | A phase-by-phase path from idea to production                                           |
+| Rules enforced by tools and CI, not only by instructions                                      | Checklists for security, delivery and release                                           |
+
+**Principle: instructions explain, tools enforce.** Agents forget instructions in long sessions and humans click "accept" without reading. A red CI job doesn't depend on either.
+
+## How it works
+
+A project moves through phases. Each phase has a guide for the agent (`.falsework/phases/*.md`), exit criteria checked by the CLI, and a gate the human answers.
+
+| Phase            | What happens                                                               | Exit criteria                                                                 |
+| ---------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| **Discovery**    | Problem, users, data, non-goals. No technology talk.                       | `docs/product.md` complete + gate                                             |
+| **Architecture** | Stack and structure chosen from options, each decision recorded as an ADR. | Architecture doc, glossary, `project.yaml` stack decided, accepted ADR + gate |
+| **Foundation**   | Tooling, CI, tests, config. No features.                                   | Commands defined and **actually passing**, CI, `.env.example` + gate          |
+| **Hardening**    | Auth, authorization, validation, secrets, data safety.                     | Security checklist (+ compliance if regulated) + gate                         |
+| **Delivery**     | Features in small, tested, explained slices.                               | Delivery checklist, commands passing + gate                                   |
+| **Release**      | Deploy, rollback, monitoring, backups.                                     | Runbook, release checklist, commands passing + gate                           |
+| **Eject**        | Final gate, then the falsework is removed.                                 |                                                                               |
+
+### Profiles
+
+- `prototype`: Discovery → Architecture → Foundation → Delivery.
+- `production`: every phase.
+- `regulated`: every phase plus a compliance checklist (LGPD, GDPR, HIPAA, PCI).
+
+### Gates
+
+`falsework gate` asks the human a few questions about the current phase. Answers must be in their own words (any language) and are checked:
+
+- trivial answers ("yes", "ok") are rejected;
+- answers must agree with `project.yaml` (say "MongoDB" when the manifest says PostgreSQL and the gate fails);
+- the Delivery gate requires real paths of a source file and the test that covers it.
+
+Gates only run in an interactive terminal, so an agent running commands in the background can't answer them. Answers are saved in `.falsework/gates/` as an audit trail.
+
+## Rules enforced in CI
+
+`falsework check` runs in CI (`.github/workflows/falsework.yml`) and fails the build when:
+
+| Rule           | What it catches                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| `manifest`     | Invalid `project.yaml`, or `TBD` values left after the phase that decides them               |
+| `early-source` | Source code written before the Foundation phase                                              |
+| `dependencies` | A dependency in `package.json`, `requirements.txt` or `go.mod` not listed in an accepted ADR |
+| `env`          | `.env` not ignored, or committed to git                                                      |
+| `agent-files`  | Agent instruction files missing or not pointing to `AGENTS.md`                               |
+| `comments`     | Commented-out code, `TODO` without an issue reference, comment density above the limit       |
+| `english`      | Non-ASCII identifiers or file names (strings and comments are fine)                          |
+
+Comment and identifier checks work across TypeScript, JavaScript, Python, Go, Java, Kotlin, Rust, C#, PHP, Ruby, Swift and more.
+
+Presets add the stack's own tooling on top. The TypeScript preset adds ESLint (SonarJS `no-commented-code`, ASCII-only `id-match`, file size and complexity limits), strict TypeScript, Prettier, Vitest, dependency-cruiser for layer rules (generated from `project.yaml`), cspell, and a CI workflow. All of it stays after eject.
+
+## Quick start
+
+```bash
+mkdir my-app && cd my-app && git init
+npx @falsework/cli init
+```
+
+Then open your agent in the folder and say:
+
+> Read AGENTS.md and start the current phase.
+
+Check progress at any time:
+
+```bash
+npx @falsework/cli status
+```
+
+## Commands
+
+| Command                      | Who runs it    | What it does                                                                                   |
+| ---------------------------- | -------------- | ---------------------------------------------------------------------------------------------- |
+| `init`                       | human          | Creates `AGENTS.md`, `project.yaml`, `docs/`, `.falsework/`, CI                                |
+| `status`                     | anyone         | Current phase, rule violations, exit criteria                                                  |
+| `check [--json] [--exit]`    | agent, CI      | Verifies the rules; exits 1 on violation                                                       |
+| `adr "<title>" [--deps a,b]` | agent          | Creates a numbered decision record                                                             |
+| `preset <name>`              | agent          | Applies stack tooling (`typescript`) during Foundation                                         |
+| `sync [--agents list]`       | anyone         | Writes `CLAUDE.md`, `GEMINI.md`, `.cursor/rules`, Copilot instructions pointing to `AGENTS.md` |
+| `gate`                       | **human only** | Comprehension questions for the current phase                                                  |
+| `advance [--no-run]`         | **human only** | Runs the project's commands and moves to the next phase                                        |
+| `eject [--force]`            | **human only** | Final gate, then removes the falsework                                                         |
+
+## What a project looks like
+
+```
+.
+├── AGENTS.md              # entry point for every agent; Falsework section removed on eject
+├── CLAUDE.md, GEMINI.md…  # thin pointers to AGENTS.md
+├── project.yaml           # stack, versions, commands, paths, layer rules, conventions
+├── docs/
+│   ├── product.md         # problem, users, data, non-goals
+│   ├── architecture.md    # components, request flow, layers
+│   ├── glossary.md        # one concept, one name
+│   ├── conventions.md     # English-only, why-only comments, naming, errors, tests
+│   ├── worklog.md         # session handoff
+│   ├── runbook.md         # deploy, rollback, incidents
+│   └── decisions/         # ADRs; every dependency must be listed in one
+├── .falsework/            # removed on eject: state, phase guides, checklists, gate answers
+└── .github/workflows/     # falsework.yml (removed on eject), secrets.yml (gitleaks), ci.yml (preset)
+```
+
+## Existing projects
+
+Run `init` in a project that already has code and it is marked **adopted**: the early-source rule is relaxed, and the Discovery and Architecture guides tell the agent to document what exists, record inherited decisions as ADRs and list the risks it finds.
+
+## Limits
+
+Falsework is a guardrail, not DRM. An agent with shell access could edit `.falsework/state.json`. That shows up in the git history, `AGENTS.md` forbids it explicitly, and gate answers are timestamped. Treat a commit that touches `.falsework/` without a human as a red flag in review.
+
+## Roadmap
+
+- Presets for Python, Go and Java
+- `pyproject.toml`, `Cargo.toml`, `pom.xml` dependency readers
+- `falsework upgrade` to update rules and guides in existing projects
+- Single-binary distribution for non-Node environments
+
+## Development
+
+```bash
+npm install
+npm run typecheck && npm run lint && npm test
+npm run build && node dist/cli.js --help
+```
+
+## License
+
+MIT

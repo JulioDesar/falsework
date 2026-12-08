@@ -1,0 +1,39 @@
+# Machine-readable description of this project.
+# Agents read this file instead of guessing. Keep it accurate.
+# Use TBD for undecided values and n/a for values that do not apply.
+
+name: {{nameYaml}}
+description: {{descriptionYaml}}
+
+stack:
+  language: TBD
+  runtime: TBD
+  framework: TBD
+  database: TBD
+  packageManager: TBD
+  hosting: TBD
+
+paths:
+  source: src
+  tests: tests
+
+commands:
+  install: TBD
+  dev: TBD
+  build: TBD
+  lint: TBD
+  typecheck: TBD
+  test: TBD
+  format: TBD
+
+architecture:
+  style: TBD
+  layers: []
+  forbidden: []
+
+conventions:
+  language: en
+  comments:
+    policy: why-only
+    maxDensity: 0.1
+  maxFileLines: 300
