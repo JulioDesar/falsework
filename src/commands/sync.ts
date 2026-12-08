@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { AGENT_FILES } from "../core/agent-files.js";
+import { COMMIT_HOOK, writeCommitHook } from "../core/commit-hook.js";
 import { loadContext } from "../core/context.js";
 import { readTextIfExists, writeText } from "../core/fs.js";
 import { parseAgents, saveState, type AgentTarget } from "../core/state.js";
@@ -27,11 +28,17 @@ export async function sync(directory: string, agents: string | undefined): Promi
     await saveState(context.root, context.state);
   }
   const written = await writeAgentFiles(context.root, context.state.agentTargets);
-  if (written.length === 0) {
-    print("Agent files already point to AGENTS.md.");
-    return;
+  const hook = await writeCommitHook(context.root, context.manifest);
+  if (hook.written) {
+    written.push(COMMIT_HOOK);
   }
   for (const file of written) {
     print(`  ${style.green("+")} ${file}`);
+  }
+  if (written.length === 0) {
+    print("Agent files and commit hook are up to date.");
+  }
+  if (!hook.activated) {
+    print(style.yellow(`  Commit hook not active: run \`git init\` and then \`git config core.hooksPath .githooks\`.`));
   }
 }

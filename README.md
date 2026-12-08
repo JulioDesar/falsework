@@ -69,6 +69,30 @@ Gates only run in an interactive terminal, so an agent running commands in the b
 
 Comment and identifier checks work across TypeScript, JavaScript, Python, Go, Java, Kotlin, Rust, C#, PHP, Ruby, Swift and more.
 
+### Commit messages
+
+`init` installs a `commit-msg` git hook (`.githooks/commit-msg`, plain POSIX shell, no dependencies) and a `commits` CI workflow that runs the same hook on every commit of a pull request. Both stay after eject.
+
+```
+feat(invoices): add overdue reminder email     ✓
+fix: handle empty carts                        ✓
+feat(api)!: remove v1 endpoints                ✓
+adiciona exportação de faturas                 ✗ no type, not English
+feat: Add export.                              ✗ uppercase subject, final period
+```
+
+Types, scopes and header length come from `project.yaml`:
+
+```yaml
+conventions:
+  commits:
+    types: [feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert]
+    scopes: [] # empty means any scope; list them to restrict
+    maxHeaderLength: 72
+```
+
+Change them and run `falsework sync`. Headers must be ASCII when `conventions.language` is `en`. Merge, revert and `fixup!` commits pass through.
+
 Presets add the stack's own tooling on top. The TypeScript preset adds ESLint (SonarJS `no-commented-code`, ASCII-only `id-match`, file size and complexity limits), strict TypeScript, Prettier, Vitest, dependency-cruiser for layer rules (generated from `project.yaml`), cspell, and a CI workflow. All of it stays after eject.
 
 ## Quick start
@@ -118,7 +142,8 @@ npx @falsework/cli status
 │   ├── runbook.md         # deploy, rollback, incidents
 │   └── decisions/         # ADRs; every dependency must be listed in one
 ├── .falsework/            # removed on eject: state, phase guides, checklists, gate answers
-└── .github/workflows/     # falsework.yml (removed on eject), secrets.yml (gitleaks), ci.yml (preset)
+├── .githooks/commit-msg   # Conventional Commits, generated from project.yaml
+└── .github/workflows/     # falsework.yml (removed on eject), secrets.yml, commits.yml, ci.yml (preset)
 ```
 
 ## Existing projects
@@ -139,7 +164,7 @@ Falsework is a guardrail, not DRM. An agent with shell access could edit `.false
 ## Development
 
 ```bash
-npm install
+npm install   # also activates the commit hook
 npm run typecheck && npm run lint && npm test
 npm run build && node dist/cli.js --help
 ```

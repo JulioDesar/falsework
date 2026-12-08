@@ -7,6 +7,7 @@ import { listFiles, readTextIfExists } from "../core/fs.js";
 import { undecidedFields } from "../core/manifest.js";
 import { isPast } from "../core/phases.js";
 import { AGENT_FILES } from "../core/agent-files.js";
+import { COMMIT_HOOK, commitHookUpToDate } from "../core/commit-hook.js";
 import { checkCodeRules } from "./code-rules.js";
 import { result, skipped, type CheckResult } from "./result.js";
 
@@ -108,6 +109,15 @@ async function checkAgentFiles(context: ProjectContext): Promise<CheckResult> {
   return result("agent-files", "Agent instruction files point to AGENTS.md", problems);
 }
 
+async function checkCommitHook(context: ProjectContext): Promise<CheckResult> {
+  const upToDate = await commitHookUpToDate(context.root, context.manifest);
+  return result(
+    "commit-hook",
+    "Commit message rules match project.yaml",
+    upToDate ? [] : [`${COMMIT_HOOK} is missing or out of date; run \`falsework sync\``],
+  );
+}
+
 export async function runInvariants(context: ProjectContext): Promise<CheckResult[]> {
   return [
     checkManifest(context),
@@ -115,6 +125,7 @@ export async function runInvariants(context: ProjectContext): Promise<CheckResul
     await checkDependencies(context),
     await checkEnvironmentSafety(context),
     await checkAgentFiles(context),
+    await checkCommitHook(context),
     ...(await checkCodeRules(context)),
   ];
 }

@@ -19,8 +19,33 @@ export interface Manifest {
   paths: { source: string[]; tests: string[] };
   commands: Record<string, string>;
   architecture: { style: string; layers: string[]; forbidden: LayerRule[] };
-  conventions: { language: string; maxCommentDensity: number; maxFileLines: number };
+  conventions: {
+    language: string;
+    maxCommentDensity: number;
+    maxFileLines: number;
+    commits: CommitConventions;
+  };
 }
+
+export interface CommitConventions {
+  types: string[];
+  scopes: string[];
+  maxHeaderLength: number;
+}
+
+export const DEFAULT_COMMIT_TYPES = [
+  "feat",
+  "fix",
+  "docs",
+  "style",
+  "refactor",
+  "perf",
+  "test",
+  "build",
+  "ci",
+  "chore",
+  "revert",
+];
 
 export interface ManifestResult {
   manifest: Manifest;
@@ -81,6 +106,40 @@ function asLayerRules(value: unknown, issues: string[]): LayerRule[] {
   });
 }
 
+interface TokenRule {
+  field: string;
+  pattern: RegExp;
+}
+
+function asTokenList(value: unknown, fallback: string[], { field, pattern }: TokenRule, issues: string[]): string[] {
+  const list = asStringList(value, fallback);
+  const invalid = list.filter((entry) => !pattern.test(entry));
+  if (invalid.length > 0) {
+    issues.push(`${field} has invalid entries: ${invalid.join(", ")}`);
+  }
+  return list.filter((entry) => pattern.test(entry));
+}
+
+function asCommitConventions(value: unknown, issues: string[]): CommitConventions {
+  const commits = asRecord(value);
+  const types = asTokenList(
+    commits.types,
+    DEFAULT_COMMIT_TYPES,
+    { field: "conventions.commits.types", pattern: /^[a-z]+$/ },
+    issues,
+  );
+  return {
+    types: types.length > 0 ? types : DEFAULT_COMMIT_TYPES,
+    scopes: asTokenList(
+      commits.scopes,
+      [],
+      { field: "conventions.commits.scopes", pattern: /^[a-z0-9][a-z0-9._/-]*$/ },
+      issues,
+    ),
+    maxHeaderLength: asNumber(commits.maxHeaderLength, 72),
+  };
+}
+
 function asNumber(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
@@ -115,6 +174,7 @@ export function normalizeManifest(raw: unknown): ManifestResult {
       language: typeof conventions.language === "string" ? conventions.language : "en",
       maxCommentDensity: asNumber(comments.maxDensity, 0.1),
       maxFileLines: asNumber(conventions.maxFileLines, 300),
+      commits: asCommitConventions(conventions.commits, issues),
     },
   };
 

@@ -51,7 +51,14 @@ describe("project lifecycle", () => {
     await init({ directory: root, name: "invoice-service", yes: true }, scriptedPrompter([]));
     expect(existsSync(join(root, "AGENTS.md"))).toBe(true);
     expect(existsSync(join(root, "CLAUDE.md"))).toBe(true);
+    expect(existsSync(join(root, ".githooks", "commit-msg"))).toBe(true);
     expect(await failing(root)).toEqual([]);
+
+    const manifestFile = join(root, "project.yaml");
+    const original = await readFile(manifestFile, "utf8");
+    await writeFile(manifestFile, original.replace("scopes: []", "scopes: [api]"));
+    expect(await failing(root)).toContain("commit-hook");
+    await writeFile(manifestFile, original);
 
     await mkdir(join(root, "src"), { recursive: true });
     await writeFile(join(root, "src", "index.ts"), "export const ready = true;\n");
@@ -110,6 +117,8 @@ describe("project lifecycle", () => {
     expect(existsSync(join(root, ".falsework"))).toBe(false);
     expect(existsSync(join(root, ".github", "workflows", "falsework.yml"))).toBe(false);
     expect(existsSync(join(root, ".github", "workflows", "secrets.yml"))).toBe(true);
+    expect(existsSync(join(root, ".github", "workflows", "commits.yml"))).toBe(true);
+    expect(existsSync(join(root, ".githooks", "commit-msg"))).toBe(true);
     const agents = await readFile(join(root, "AGENTS.md"), "utf8");
     expect(agents).not.toContain("falsework:begin");
     expect(agents).toContain("## Code standards");

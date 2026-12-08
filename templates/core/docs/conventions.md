@@ -66,5 +66,37 @@ If a comment seems necessary to explain what the code does, rename or extract a 
 
 ## Commits
 
-[Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`.
-One logical change per commit.
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/) and are written in English.
+The git hook in `.githooks/commit-msg` rejects anything else locally, and the `commits` CI workflow checks every commit of a pull request.
+The allowed types and scopes live in `project.yaml` → `conventions.commits`.
+
+```
+<type>(<optional scope>): <subject>
+
+<optional body: what changed and why>
+
+<optional footer: BREAKING CHANGE: ..., Refs: #123>
+```
+
+| Type       | Use it for                                              |
+| ---------- | ------------------------------------------------------- |
+| `feat`     | A new capability for users                              |
+| `fix`      | A bug fix                                               |
+| `docs`     | Documentation only                                      |
+| `style`    | Formatting, no behavior change                          |
+| `refactor` | Code change that neither fixes a bug nor adds a feature |
+| `perf`     | Performance improvement                                 |
+| `test`     | Adding or fixing tests                                  |
+| `build`    | Build system or dependencies                            |
+| `ci`       | CI configuration                                        |
+| `chore`    | Maintenance that fits nothing above                     |
+| `revert`   | Reverting a previous commit                             |
+
+Rules:
+
+- The subject is imperative, lowercase, without a final period: `fix(auth): reject expired refresh tokens`.
+- The header has at most `maxHeaderLength` characters (72 by default).
+- A blank line separates the header from the body.
+- A breaking change adds `!` after the type or scope (`feat(api)!: remove v1 endpoints`) and explains the migration in a `BREAKING CHANGE:` footer.
+- One logical change per commit. If the subject needs "and", split the commit.
+- Never bypass the hook with `--no-verify`.

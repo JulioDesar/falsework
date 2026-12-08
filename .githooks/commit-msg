@@ -1,0 +1,54 @@
+#!/bin/sh
+# Generated from project.yaml (conventions.commits). Change the rules there.
+set -eu
+
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+scopes=''
+max_header=72
+ascii_only=true
+
+message=$(sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1")
+header=$(printf '%s\n' "$message" | sed -n '1p')
+
+fail() {
+  printf '\n  Commit rejected: %s\n\n' "$1" >&2
+  printf '  Format:  <type>(<optional scope>): <subject>\n' >&2
+  printf '  Types:   %s\n' "$(printf '%s' "$types" | tr '|' ' ')" >&2
+  if [ -n "$scopes" ]; then
+    printf '  Scopes:  %s\n' "$(printf '%s' "$scopes" | tr '|' ' ' | tr -d '\\')" >&2
+  fi
+  printf '  Example: feat(invoices): add overdue reminder email\n' >&2
+  printf '  Got:     %s\n\n' "$header" >&2
+  exit 1
+}
+
+case "$header" in
+  "Merge "* | "Revert \""* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
+esac
+
+[ -n "$header" ] || fail "empty message"
+
+printf '%s' "$header" | grep -Eq "^($types)(\([a-z0-9][a-z0-9._/-]*\))?!?: [^ ]" ||
+  fail "header must be <type>(<scope>): <subject>, lowercase type from the list"
+
+scope=$(printf '%s' "$header" | sed -nE 's/^[a-z]+\(([^)]*)\).*/\1/p')
+if [ -n "$scopes" ] && [ -n "$scope" ]; then
+  printf '%s' "$scope" | grep -Eq "^($scopes)$" || fail "unknown scope \"$scope\""
+fi
+
+if [ "$ascii_only" = "true" ] && printf '%s' "$header" | LC_ALL=C grep -q '[^ -~]'; then
+  fail "write the message in English (no accents or non-ASCII characters)"
+fi
+
+[ "${#header}" -le "$max_header" ] || fail "header has ${#header} characters, the limit is $max_header"
+
+subject=${header#*: }
+case "$subject" in
+  [A-Z]*) fail "start the subject with a lowercase letter" ;;
+  *.) fail "do not end the subject with a period" ;;
+esac
+
+second=$(printf '%s\n' "$message" | sed -n '2p')
+[ -z "$second" ] || fail "leave a blank line between the header and the body"
+
+exit 0

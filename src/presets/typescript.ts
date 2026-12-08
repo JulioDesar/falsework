@@ -34,6 +34,7 @@ function scripts(source: string, tests: string): Record<string, string> {
     "format:check": "prettier --check .",
     test: "vitest run",
     spell: `cspell --no-progress "${source}/**" "${tests}/**"`,
+    prepare: "git config core.hooksPath .githooks || exit 0",
   };
 }
 

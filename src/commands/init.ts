@@ -12,6 +12,8 @@ import {
   saveState,
   type AgentTarget,
 } from "../core/state.js";
+import { COMMIT_HOOK, writeCommitHook } from "../core/commit-hook.js";
+import { loadManifest } from "../core/manifest.js";
 import { copyTemplate } from "../core/templates.js";
 import { heading, print, style } from "../core/ui.js";
 import { VERSION } from "../core/version.js";
@@ -86,6 +88,10 @@ export async function init(options: InitOptions, prompter: Prompter, now = new D
   const state = createState(answers.profile, answers.agents, adopted, now);
   await saveState(root, state);
   const agentFiles = await writeAgentFiles(root, answers.agents);
+  const hook = await writeCommitHook(root, (await loadManifest(root)).manifest);
+  if (hook.written) {
+    agentFiles.push(COMMIT_HOOK);
+  }
 
   heading(`Falsework initialized: ${answers.name} (${answers.profile})`);
   for (const file of [...report.created, ...agentFiles]) {
@@ -99,6 +105,10 @@ export async function init(options: InitOptions, prompter: Prompter, now = new D
     print(
       style.yellow("Existing code found: this project is adopted. Phases document what exists instead of blocking it."),
     );
+  }
+  if (!hook.activated) {
+    print();
+    print(style.yellow("Not a git repository yet: run `git init`, then `falsework sync` to activate the commit hook."));
   }
   heading("Next");
   print(`  1. Commit these files.`);

@@ -35,6 +35,10 @@ This project follows the rules it enforces:
 - Templates are written for agents that know nothing about the project. Be explicit, short and imperative.
 - A new rule needs both an instruction in the templates and an automated check. Instructions alone are not enough.
 
+## Commits
+
+Conventional Commits in English, enforced by `.githooks/commit-msg`: `feat(gates): reject answers without file paths`. Never use `--no-verify`.
+
 ## Done means
 
 `npm run typecheck && npm run lint && npm test` pass, and `README.md` reflects any user-visible change.

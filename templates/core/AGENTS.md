@@ -25,7 +25,8 @@ Read only what the task needs. If two sources disagree, stop and ask. Do not pic
 4. **No dependency without a decision.** A new dependency needs an accepted ADR in `docs/decisions/` that lists it under `dependencies`. Propose the ADR first.
 5. **Respect the layers.** `project.yaml` → `architecture.forbidden` lists imports that must never happen.
 6. **One concept, one name.** Use the vocabulary in `docs/glossary.md`. Add new terms there before using them in code.
-7. **Stay in scope.** Change only what the task needs. No drive-by refactors, no speculative abstractions.
+7. **Never bypass checks.** No `--no-verify`, no disabling lint rules or tests to make something pass. If a check is wrong, say so and propose an ADR.
+8. **Stay in scope.** Change only what the task needs. No drive-by refactors, no speculative abstractions.
 
 ## Code standards
 
@@ -35,7 +36,7 @@ Read only what the task needs. If two sources disagree, stop and ask. Do not pic
 - **No bare TODOs.** Use `TODO(#123)` or `TODO(PROJ-123)`.
 - **Small files.** Stay under `conventions.maxFileLines` in `project.yaml`.
 - **Every behavior change ships with a test.**
-- **Commits follow Conventional Commits:** `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`.
+- **Commits follow Conventional Commits, in English:** `type(scope): subject`, lowercase, imperative, no final period, at most 72 characters. Allowed types and scopes are in `project.yaml` → `conventions.commits`. One logical change per commit.
 
 Full details: `docs/conventions.md`.
 
