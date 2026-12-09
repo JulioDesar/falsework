@@ -27,7 +27,9 @@ export async function status(directory: string): Promise<void> {
 
   if (state.stage === "complete") {
     heading("All phases complete");
-    print(`  Run ${style.cyan(`${CLI} eject`)} to remove the falsework. The human answers a final gate first.`);
+    print(
+      `  Remove the falsework with the ${style.cyan("eject")} tool or ${style.cyan(`${CLI} eject`)}. The human answers a final gate first.`,
+    );
     return;
   }
 
@@ -43,9 +45,11 @@ export async function status(directory: string): Promise<void> {
   const open = criteria.filter((entry) => entry.status === "pending");
   print();
   if (open.length === 0 && failures.length === 0) {
-    print(`  Ready. The human runs ${style.cyan(`${CLI} advance`)}.`);
+    print(`  Ready. The human confirms with the ${style.cyan("advance")} tool or ${style.cyan(`${CLI} advance`)}.`);
   } else if (open.length === 1 && open[0]?.id === `gate:${phase.id}`) {
-    print(`  Only the gate is left. The human runs ${style.cyan(`${CLI} gate`)}.`);
+    print(
+      `  Only the gate is left. The human answers it with the ${style.cyan("gate")} tool or ${style.cyan(`${CLI} gate`)}.`,
+    );
   } else {
     print(`  ${open.length + failures.length} item(s) open.`);
   }

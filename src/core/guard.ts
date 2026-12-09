@@ -3,7 +3,8 @@ import type { ProjectContext } from "./context.js";
 import { toPosix } from "./fs.js";
 import { isPast } from "./phases.js";
 
-const HUMAN_ONLY = "This step belongs to the human. Tell them it is ready and ask them to run it.";
+const HUMAN_ONLY =
+  "This step belongs to the human. Use the Falsework MCP tool with the same name (it shows the human a form to answer or confirm), or ask the human to run it in a terminal.";
 
 interface ProtectedPath {
   prefix: string;
@@ -27,6 +28,12 @@ const PROTECTED_PATHS: ProtectedPath[] = [
     reason: "Agent settings that could disable hooks are managed by the human.",
   },
   { prefix: ".cursor/hooks.json", reason: "Agent hooks are managed by the human." },
+  { prefix: ".agents/hooks.json", reason: "Agent hooks are managed by the human." },
+  { prefix: ".mcp.json", reason: "The Falsework MCP server entry is managed by `falsework sync`." },
+  { prefix: ".cursor/mcp.json", reason: "The Falsework MCP server entry is managed by `falsework sync`." },
+  { prefix: ".vscode/mcp.json", reason: "The Falsework MCP server entry is managed by `falsework sync`." },
+  { prefix: ".gemini/settings.json", reason: "Agent settings are managed by the human." },
+  { prefix: ".agents/mcp_config.json", reason: "The Falsework MCP server entry is managed by `falsework sync`." },
   { prefix: ".github/workflows/falsework.yml", reason: "Falsework CI is managed by Falsework." },
   { prefix: ".github/workflows/commits.yml", reason: "Commit checks are managed by Falsework." },
   { prefix: ".github/workflows/secrets.yml", reason: "Secret scanning must not be weakened." },
@@ -39,6 +46,10 @@ const SHELL_PROTECTED = [
   ".githooks",
   ".claude/settings",
   ".cursor/hooks.json",
+  ".agents/hooks.json",
+  "mcp.json",
+  "mcp_config.json",
+  ".gemini/settings.json",
   "workflows/falsework.yml",
   "workflows/commits.yml",
   "workflows/secrets.yml",
@@ -58,8 +69,8 @@ const COMMAND_RULES: { pattern: RegExp; reason: string }[] = [
   },
   { pattern: /core\.hooksPath/, reason: "The hooks path is managed by Falsework. Do not change it." },
   { pattern: /disableAllHooks/, reason: "Disabling agent hooks is not allowed." },
-  { pattern: /(@falsework\/cli(@\S+)?|\bfalsework|cli\.js)\s+(advance|gate|eject)\b/, reason: HUMAN_ONLY },
-  { pattern: /(@falsework\/cli(@\S+)?|\bfalsework|cli\.js)\s+slice\s+finish\b.*--merge\b/, reason: HUMAN_ONLY },
+  { pattern: /(@falsework\/cli(@\S+)?|\bfalsework|cli\.js"?)\s+(advance|gate|eject)\b/, reason: HUMAN_ONLY },
+  { pattern: /(@falsework\/cli(@\S+)?|\bfalsework|cli\.js"?)\s+slice\s+finish\b.*--merge\b/, reason: HUMAN_ONLY },
 ];
 
 function relativeToRoot(context: ProjectContext, path: string): string | null {

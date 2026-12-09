@@ -10,13 +10,16 @@ import { printResults } from "./report.js";
 export interface AdvanceOptions {
   directory: string;
   runCommands: boolean;
+  confirm?: (message: string) => Promise<boolean>;
 }
 
 export async function advance(options: AdvanceOptions, now = new Date()): Promise<number> {
   const context = await loadContext(options.directory);
   const { state } = context;
   if (state.stage === "complete") {
-    print(`All phases are complete. Run ${style.cyan(`${CLI} eject`)}.`);
+    print(
+      `All phases are complete. Remove the falsework with the ${style.cyan("eject")} tool or ${style.cyan(`${CLI} eject`)}.`,
+    );
     return 0;
   }
 
@@ -34,13 +37,24 @@ export async function advance(options: AdvanceOptions, now = new Date()): Promis
     return 1;
   }
 
-  state.stage = nextStage(state.stage, state.profile);
+  const target = nextStage(state.stage, state.profile);
+  const targetTitle = target === "complete" ? "completion" : PHASE_DEFINITIONS[target].title;
+  if (
+    options.confirm !== undefined &&
+    !(await options.confirm(`Every exit criterion of ${current.title} passes. Move the project to ${targetTitle}?`))
+  ) {
+    print(`Stayed in ${current.title}. The human did not confirm.`);
+    return 1;
+  }
+  state.stage = target;
   state.history.push({ stage: state.stage, enteredAt: now.toISOString() });
   await saveState(context.root, state);
 
   heading(`${style.green("✓")} ${current.title} complete`);
   if (state.stage === "complete") {
-    print(`  Every phase is done. Run ${style.cyan(`${CLI} eject`)} to remove the falsework.`);
+    print(
+      `  Every phase is done. Remove the falsework with the ${style.cyan("eject")} tool or ${style.cyan(`${CLI} eject`)}.`,
+    );
     return 0;
   }
   const next = PHASE_DEFINITIONS[state.stage];

@@ -53,6 +53,44 @@ A project moves through phases. Each phase has a guide for the agent (`.falsewor
 
 Gates only run in an interactive terminal, so an agent running commands in the background can't answer them. Answers are saved in `.falsework/gates/` as an audit trail.
 
+## Work from the chat
+
+You don't need to switch between the terminal and your AI tool. `init` registers a Falsework MCP server in each tool you use, so the agent calls Falsework directly:
+
+| Tool                                        | Who                  | What happens                                                                                                                       |
+| ------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `status`, `check`                           | agent                | Phase, open criteria, rule violations                                                                                              |
+| `adr`                                       | agent                | New decision record                                                                                                                |
+| `slice_start`, `slice_list`, `slice_finish` | agent                | Worktree slices                                                                                                                    |
+| `gate`                                      | **human, in a form** | The questions appear in a form in the chat. Your typed answers go straight to Falsework; the agent never sees the form or fills it |
+| `advance`                                   | **human confirms**   | Checks every exit criterion and runs the project's commands, then asks you to confirm                                              |
+| `slice_merge`                               | **human confirms**   | Verifies the slice and merges only after you confirm                                                                               |
+| `eject`                                     | **human, in a form** | Final gate, then the falsework is removed                                                                                          |
+
+Human steps use [MCP elicitation](https://modelcontextprotocol.io/specification/latest/client/elicitation): the server asks the client to show a form to the person, and the answer goes from the person to the server without passing through the model. A client that can't show forms gets the terminal command instead, so nothing human-only ever runs on the agent's word alone.
+
+| AI tool           | Config written by `init` / `sync` | Target        |
+| ----------------- | --------------------------------- | ------------- |
+| Claude Code       | `.mcp.json`                       | `claude`      |
+| Cursor            | `.cursor/mcp.json`                | `cursor`      |
+| VS Code / Copilot | `.vscode/mcp.json`                | `copilot`     |
+| Gemini CLI        | `.gemini/settings.json`           | `gemini`      |
+| Antigravity       | `.agents/mcp_config.json`         | `antigravity` |
+
+Each tool asks you to approve a project MCP server the first time. Approve `falsework`.
+
+### When the AI tool can't show forms
+
+Some clients declare form support but close forms on their own (Antigravity, the Claude Code VS Code extension), and some have none. Then the human step continues in the chat:
+
+1. The tool tells the agent which question to ask, word for word.
+2. You answer in the chat, as usual.
+3. A Falsework hook reads your message directly from the AI tool (`lastUserInput` in Antigravity, the submitted prompt in Claude Code), validates it and tells the agent what to ask next. The agent relays questions; it cannot answer for you.
+
+Reply `cancelar` to stop a gate, or start a message with `?` to ask the agent something first. Confirmations take a clear `sim` or `não`.
+
+If the agent doesn't see the tools, run `falsework doctor`. It starts the server the way your AI tool does and tells you what is wrong. When doctor passes, restart the AI tool or reload its MCP servers and open a new conversation.
+
 ## Agent hooks
 
 Rules in CI catch problems after the fact. Agent hooks stop them while the agent works. `init` and `sync` register Falsework in `.claude/settings.json`, which Claude Code reads and Cursor and Grok Build import:
@@ -184,6 +222,10 @@ Run `init` in a project that already has code and it is marked **adopted**: the 
 Falsework is a guardrail, not DRM. Agent hooks block the obvious ways to edit `.falsework/state.json` or skip checks, but an agent with a shell can still find a creative path (a script that writes the file indirectly, for example). Those changes show up in the git history, and gate answers are timestamped. Treat a commit that touches `.falsework/` without a human as a red flag in review.
 
 Hooks run through `npx`, which adds a fraction of a second per tool call after the first download. In Node projects, adding `@falsework/cli` as a dev dependency makes it faster.
+
+Blocking hooks are installed in the Claude Code format (`.claude/settings.json`), which Claude Code reads and Cursor and Grok Build import, and in Antigravity's format (`.agents/hooks.json`).
+
+On native Windows, some AI tools need `npx` wrapped as `cmd /c npx` in MCP configs. When you run Falsework from a local build, the configs call `node` directly and this doesn't apply.
 
 ## Roadmap
 

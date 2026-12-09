@@ -1,6 +1,8 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { CLAUDE_SETTINGS, removeAgentHooks } from "../core/agent-hooks.js";
+import { removeMcpConfigs } from "../core/mcp-config.js";
+import { ANTIGRAVITY_HOOKS, removeAntigravityHooks } from "../core/antigravity-hooks.js";
 import { CLI, loadContext } from "../core/context.js";
 import { FalseworkError } from "../core/errors.js";
 import { exists, readTextIfExists, writeText } from "../core/fs.js";
@@ -44,6 +46,10 @@ async function removeTemporaryFiles(root: string): Promise<string[]> {
   if (await removeAgentHooks(root)) {
     removed.push(`${CLAUDE_SETTINGS} → Falsework hooks`);
   }
+  removed.push(...(await removeMcpConfigs(root)).map((file) => `${file} → Falsework MCP server`));
+  if (await removeAntigravityHooks(root)) {
+    removed.push(`${ANTIGRAVITY_HOOKS} → Falsework hooks`);
+  }
   return removed;
 }
 
@@ -56,7 +62,7 @@ export async function eject(options: EjectOptions, prompter: Prompter, now = new
   }
   if (options.force) {
     print(style.yellow("Forced eject: skipping the remaining phases and the final gate."));
-  } else {
+  } else if (context.state.gates.graduation === undefined) {
     print("Final gate before removing the falsework.");
     print();
     await runGate(context, "graduation", prompter, now);

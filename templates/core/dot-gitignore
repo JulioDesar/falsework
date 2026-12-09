@@ -11,3 +11,6 @@ __pycache__/
 
 .DS_Store
 *.log
+
+.falsework/gates/.pending.json
+.falsework/.activity.json

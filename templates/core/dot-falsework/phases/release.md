@@ -17,4 +17,4 @@
 - The `lint`, `typecheck`, `test` and `build` commands pass.
 - The human answered the Release gate.
 
-After this phase the project is complete. The human runs `npx @falsework/cli eject` to remove the falsework.
+After this phase the project is complete. When the human wants, call the `eject` tool: they answer a final gate and the falsework is removed.

@@ -1,8 +1,10 @@
 import { resolve } from "node:path";
+import { CLI_ENTRY, isPublishedInstall } from "./agent-hooks.js";
 import { loadManifest, type Manifest } from "./manifest.js";
 import { loadState, type State } from "./state.js";
+import { VERSION } from "./version.js";
 
-export const CLI = "npx @falsework/cli";
+export const CLI = isPublishedInstall() ? `npx --yes @falsework/cli@${VERSION}` : `node "${CLI_ENTRY}"`;
 
 export interface ProjectContext {
   root: string;

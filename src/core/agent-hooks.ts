@@ -1,5 +1,6 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { readTextIfExists, writeText } from "./fs.js";
 import type { AgentTarget } from "./state.js";
 import { VERSION } from "./version.js";
@@ -7,6 +8,8 @@ import { VERSION } from "./version.js";
 export const CLAUDE_SETTINGS = ".claude/settings.json";
 
 const MARKER = "@falsework/cli";
+const FALSEWORK_COMMAND = /(@falsework\/cli|falsework\S*\/cli\.js")\s+hook\s/;
+export const CLI_ENTRY = fileURLToPath(new URL("../cli.js", import.meta.url)).replace(/\\/g, "/");
 
 interface HookHandler {
   type: "command";
@@ -21,8 +24,12 @@ interface MatcherGroup {
 
 type HookMap = Record<string, MatcherGroup[]>;
 
-export function hookCommand(event: string): string {
-  return `npx --yes ${MARKER}@${VERSION} hook ${event}`;
+export function isPublishedInstall(entry = CLI_ENTRY): boolean {
+  return entry.includes("/node_modules/");
+}
+
+export function hookCommand(event: string, entry = CLI_ENTRY): string {
+  return isPublishedInstall(entry) ? `npx --yes ${MARKER}@${VERSION} hook ${event}` : `node "${entry}" hook ${event}`;
 }
 
 export function falseworkHooks(): HookMap {
@@ -34,6 +41,7 @@ export function falseworkHooks(): HookMap {
         hooks: [{ type: "command", command: hookCommand("pre-tool-use"), timeout: 60 }],
       },
     ],
+    UserPromptSubmit: [{ hooks: [{ type: "command", command: hookCommand("user-prompt-submit"), timeout: 60 }] }],
     Stop: [{ hooks: [{ type: "command", command: hookCommand("stop"), timeout: 120 }] }],
   };
 }
@@ -43,7 +51,7 @@ export function usesAgentHooks(targets: AgentTarget[]): boolean {
 }
 
 function isFalseworkGroup(group: MatcherGroup): boolean {
-  return group.hooks.some((handler) => handler.command.includes(MARKER));
+  return group.hooks.some((handler) => FALSEWORK_COMMAND.test(handler.command));
 }
 
 function withoutFalsework(hooks: HookMap): HookMap {
@@ -100,7 +108,11 @@ export async function writeAgentHooks(root: string): Promise<boolean> {
 export async function removeAgentHooks(root: string): Promise<boolean> {
   const path = join(root, CLAUDE_SETTINGS);
   const current = await readTextIfExists(path);
-  if (current === null || !current.includes(MARKER)) {
+  if (current === null) {
+    return false;
+  }
+  const settings = parseSettings(current);
+  if (!Object.values(currentHooks(settings)).some((groups) => groups.some(isFalseworkGroup))) {
     return false;
   }
   const next = removeFromSettings(current);
@@ -118,7 +130,7 @@ export async function agentHooksInstalled(root: string): Promise<boolean> {
     return false;
   }
   const hooks = currentHooks(parseSettings(current));
-  return ["SessionStart", "PreToolUse", "Stop"].every((event) =>
+  return ["SessionStart", "PreToolUse", "UserPromptSubmit", "Stop"].every((event) =>
     (hooks[event] ?? []).some((group) => isFalseworkGroup(group)),
   );
 }

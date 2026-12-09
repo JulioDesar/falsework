@@ -4,7 +4,7 @@
 
 ## Agent instructions
 
-1. If a preset exists for the chosen stack, apply it: `npx @falsework/cli preset <name>` (for example `typescript`). Otherwise set up the equivalent tooling by hand, recording each tool in an ADR.
+1. If a preset exists for the chosen stack, apply it: `{{cli}} preset <name>` (for example `typescript`). Otherwise set up the equivalent tooling by hand, recording each tool in an ADR.
 2. The tooling must cover: formatter, linter (including no commented-out code and ASCII-only identifiers where the linter supports it), type checking when the language has it, test runner, architecture boundary checks, secret scanning in CI.
 3. Fill every `commands` entry in `project.yaml` with the exact command. Use `n/a` only when the step does not exist for this stack.
 4. Configuration: load environment variables in one place, validate them at startup, and document each one in `.env.example`.
@@ -13,7 +13,7 @@
 
 ## Note
 
-From this phase on, the human can isolate work in slices (`npx @falsework/cli slice start <name>`), each in its own git worktree. See `.falsework/phases/delivery.md`.
+From this phase on, work can be isolated in slices (the `slice_start` tool), each in its own git worktree. See `.falsework/phases/delivery.md`.
 
 ## Do not
 

@@ -29,6 +29,7 @@ export interface SliceOptions {
   name: string | undefined;
   merge: boolean;
   runCommands: boolean;
+  confirm?: (message: string) => Promise<boolean>;
 }
 
 export function slicePath(root: string, name: string): string {
@@ -204,6 +205,10 @@ async function finish(context: ProjectContext, options: SliceOptions): Promise<n
       `  Review the summary in ${specFile(name)}, then merge: ${style.cyan(`${CLI} slice finish ${name} --merge`)}`,
     );
     return 0;
+  }
+  if (options.confirm !== undefined && !(await options.confirm(`Merge slice ${name} into ${base}?`))) {
+    print(`Slice ${name} was not merged. The human did not confirm.`);
+    return 1;
   }
   mergeSlice(context, slice);
   print();

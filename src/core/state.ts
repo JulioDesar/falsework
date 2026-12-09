@@ -6,7 +6,7 @@ import { isProfile, isStage, type PhaseId, type Profile, type Stage } from "./ph
 export const FALSEWORK_DIR = ".falsework";
 export const STATE_FILE = join(FALSEWORK_DIR, "state.json");
 
-export const AGENT_TARGETS = ["claude", "cursor", "copilot", "gemini"] as const;
+export const AGENT_TARGETS = ["claude", "cursor", "copilot", "gemini", "antigravity"] as const;
 export type AgentTarget = (typeof AGENT_TARGETS)[number];
 
 export interface StageEntry {

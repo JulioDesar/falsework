@@ -8,7 +8,9 @@ import { undecidedFields } from "../core/manifest.js";
 import { isPast } from "../core/phases.js";
 import { AGENT_FILES } from "../core/agent-files.js";
 import { CLAUDE_SETTINGS, agentHooksInstalled, usesAgentHooks } from "../core/agent-hooks.js";
+import { ANTIGRAVITY_HOOKS, antigravityHooksInstalled } from "../core/antigravity-hooks.js";
 import { COMMIT_HOOK, commitHookUpToDate } from "../core/commit-hook.js";
+import { missingMcpConfigs } from "../core/mcp-config.js";
 import { checkCodeRules } from "./code-rules.js";
 import { result, skipped, type CheckResult } from "./result.js";
 
@@ -95,22 +97,36 @@ async function checkEnvironmentSafety(context: ProjectContext): Promise<CheckRes
   return result("env", "Secrets stay out of the repository", problems);
 }
 
-async function checkAgentFiles(context: ProjectContext): Promise<CheckResult> {
+async function pointerProblems(context: ProjectContext): Promise<string[]> {
   const problems: string[] = [];
-  if ((await readTextIfExists(join(context.root, "AGENTS.md"))) === null) {
-    problems.push("AGENTS.md is missing");
-  }
   for (const target of context.state.agentTargets) {
-    const file = AGENT_FILES[target].path;
+    const file = AGENT_FILES[target]?.path;
+    if (file === undefined) {
+      continue;
+    }
     const text = await readTextIfExists(join(context.root, file));
     if (text?.includes("AGENTS.md") !== true) {
       problems.push(`${file} is missing or does not point to AGENTS.md; run \`falsework sync\``);
     }
   }
+  return problems;
+}
+
+async function checkAgentFiles(context: ProjectContext): Promise<CheckResult> {
+  const problems = await pointerProblems(context);
+  if ((await readTextIfExists(join(context.root, "AGENTS.md"))) === null) {
+    problems.push("AGENTS.md is missing");
+  }
+  for (const file of await missingMcpConfigs(context.root, context.state.agentTargets)) {
+    problems.push(`${file} does not register the Falsework MCP server; run \`falsework sync\``);
+  }
+  if (context.state.agentTargets.includes("antigravity") && !(await antigravityHooksInstalled(context.root))) {
+    problems.push(`${ANTIGRAVITY_HOOKS} is missing the Falsework hooks; run \`falsework sync\``);
+  }
   if (usesAgentHooks(context.state.agentTargets) && !(await agentHooksInstalled(context.root))) {
     problems.push(`${CLAUDE_SETTINGS} is missing the Falsework agent hooks; run \`falsework sync\``);
   }
-  return result("agent-files", "Agent instruction files and hooks are in place", problems);
+  return result("agent-files", "Agent instructions, hooks and MCP server are in place", problems);
 }
 
 async function checkCommitHook(context: ProjectContext): Promise<CheckResult> {

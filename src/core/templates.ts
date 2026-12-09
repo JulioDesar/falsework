@@ -58,3 +58,16 @@ export async function copyTemplate(
   }
   return report;
 }
+
+export async function renderTemplateFile(
+  template: string,
+  templatePath: string,
+  variables: TemplateVariables,
+): Promise<string> {
+  return render(await readText(join(TEMPLATES_ROOT, template, templatePath)), variables);
+}
+
+export async function templateFiles(template: string, directory: string): Promise<string[]> {
+  const root = join(TEMPLATES_ROOT, template);
+  return listFiles(join(root, directory));
+}

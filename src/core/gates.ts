@@ -23,7 +23,7 @@ export interface GateQuestion {
 
 const MIN_WORDS = 8;
 const MIN_LENGTH = 40;
-const MAX_ATTEMPTS = 3;
+export const MAX_ATTEMPTS = 3;
 const ALIASES: Record<string, string[]> = {
   postgresql: ["postgres", "pg"],
   javascript: ["js"],
@@ -154,21 +154,39 @@ export function validateAnswer(question: GateQuestion, answer: string, context: 
 }
 
 async function askQuestion(question: GateQuestion, prompter: Prompter, context: ProjectContext): Promise<string> {
+  let feedback: string | null = null;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    const answer = await prompter.ask(`${style.cyan("?")} ${question.prompt}\n  >`);
-    const problem = validateAnswer(question, answer, context);
-    if (problem === null) {
+    const answer =
+      prompter.answer === undefined
+        ? await prompter.ask(`${style.cyan("?")} ${question.prompt}\n  >`)
+        : await prompter.answer(question.prompt, feedback);
+    feedback = validateAnswer(question, answer, context);
+    if (feedback === null) {
       return answer.trim();
     }
-    print(`  ${style.yellow(problem)}`);
+    if (prompter.answer === undefined) {
+      print(`  ${style.yellow(feedback)}`);
+    }
   }
   throw new FalseworkError("Gate not passed. Review the docs with your agent and try again later.");
+}
+
+export async function saveGate(context: ProjectContext, gate: GateId, answers: string[], now: Date): Promise<string> {
+  const sections = GATES[gate].map((question, index) => `## ${question.prompt}\n\n${answers[index] ?? ""}\n`);
+  const file = join(FALSEWORK_DIR, "gates", `${gate}.md`);
+  await writeText(
+    join(context.root, file),
+    `# Gate: ${gate}\n\nAnswered ${now.toISOString()}\n\n${sections.join("\n")}`,
+  );
+  context.state.gates[gate] = now.toISOString();
+  await saveState(context.root, context.state);
+  return file;
 }
 
 export async function runGate(context: ProjectContext, gate: GateId, prompter: Prompter, now: Date): Promise<string> {
   if (!prompter.interactive) {
     throw new FalseworkError(
-      "Gates must be answered by a human in an interactive terminal. Agents: ask the human to run `npx @falsework/cli gate`.",
+      "Gates must be answered by a human, in a terminal or in the chat. Agents: call the `gate` MCP tool, or ask the human to run `falsework gate`.",
     );
   }
   print(style.bold(`Gate: ${gate}`));
@@ -176,14 +194,7 @@ export async function runGate(context: ProjectContext, gate: GateId, prompter: P
   print();
   const answers: string[] = [];
   for (const question of GATES[gate]) {
-    answers.push(`## ${question.prompt}\n\n${await askQuestion(question, prompter, context)}\n`);
+    answers.push(await askQuestion(question, prompter, context));
   }
-  const file = join(FALSEWORK_DIR, "gates", `${gate}.md`);
-  await writeText(
-    join(context.root, file),
-    `# Gate: ${gate}\n\nAnswered ${now.toISOString()}\n\n${answers.join("\n")}`,
-  );
-  context.state.gates[gate] = now.toISOString();
-  await saveState(context.root, context.state);
-  return file;
+  return saveGate(context, gate, answers, now);
 }

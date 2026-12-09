@@ -4,9 +4,27 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleHook } from "../src/commands/hook.js";
 import { init } from "../src/commands/init.js";
-import { agentHooksInstalled, mergeSettings, removeFromSettings } from "../src/core/agent-hooks.js";
+import { agentHooksInstalled, hookCommand, mergeSettings, removeFromSettings } from "../src/core/agent-hooks.js";
 
 const prompter = { interactive: false, ask: async () => "", close: () => undefined };
+
+describe("hook command", () => {
+  it("uses npx for published installs and the local build otherwise", () => {
+    expect(hookCommand("stop", "/home/u/.npm/_npx/abc/node_modules/@falsework/cli/dist/cli.js")).toMatch(
+      /^npx --yes @falsework\/cli@[\d.]+ hook stop$/,
+    );
+    expect(hookCommand("stop", "C:/Users/cesar/Projetos/falsework/dist/cli.js")).toBe(
+      'node "C:/Users/cesar/Projetos/falsework/dist/cli.js" hook stop',
+    );
+  });
+
+  it("recognizes and removes local hook commands", () => {
+    const local = {
+      hooks: { Stop: [{ hooks: [{ type: "command", command: 'node "C:/dev/falsework/dist/cli.js" hook stop' }] }] },
+    };
+    expect(removeFromSettings(JSON.stringify(local))).toBeNull();
+  });
+});
 
 describe("settings merge", () => {
   it("keeps the user's own settings and hooks", () => {

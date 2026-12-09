@@ -69,7 +69,7 @@ function gateAnswered(context: ProjectContext, phase: PhaseId): CheckResult {
   return result(
     `gate:${phase}`,
     `The human answered the ${phase} gate`,
-    answered ? [] : ["Run `npx @falsework/cli gate` (human only)"],
+    answered ? [] : ["The human answers it with the `gate` tool or `falsework gate`"],
     "pending",
   );
 }

@@ -4,6 +4,7 @@ import { FalseworkError } from "./errors.js";
 export interface Prompter {
   readonly interactive: boolean;
   ask(question: string, defaultValue?: string): Promise<string>;
+  answer?(question: string, feedback: string | null): Promise<string>;
   close(): void;
 }
 

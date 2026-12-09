@@ -9,6 +9,7 @@ import { advance } from "../src/commands/advance.js";
 import { eject } from "../src/commands/eject.js";
 import { gate } from "../src/commands/gate.js";
 import { init } from "../src/commands/init.js";
+import { sync } from "../src/commands/sync.js";
 import { applyTypescriptPreset } from "../src/presets/typescript.js";
 import { loadContext } from "../src/core/context.js";
 import type { Prompter } from "../src/core/prompt.js";
@@ -52,6 +53,9 @@ describe("project lifecycle", () => {
     expect(existsSync(join(root, "AGENTS.md"))).toBe(true);
     expect(existsSync(join(root, "CLAUDE.md"))).toBe(true);
     expect(existsSync(join(root, ".githooks", "commit-msg"))).toBe(true);
+    for (const file of [".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json", ".agents/mcp_config.json"]) {
+      expect(await readFile(join(root, file), "utf8")).toContain('"falsework"');
+    }
     expect(await failing(root)).toEqual([]);
 
     const manifestFile = join(root, "project.yaml");
@@ -67,7 +71,7 @@ describe("project lifecycle", () => {
 
     expect(await advance({ directory: root, runCommands: false })).toBe(1);
     await fillMarkers(root, "docs/product.md");
-    await expect(gate(root, scriptedPrompter([LONG], false))).rejects.toThrow(/interactive terminal/);
+    await expect(gate(root, scriptedPrompter([LONG], false))).rejects.toThrow(/answered by a human/);
     await gate(root, scriptedPrompter(["yes", LONG, LONG, LONG]));
     expect(await advance({ directory: root, runCommands: false })).toBe(0);
 
@@ -119,9 +123,31 @@ describe("project lifecycle", () => {
     expect(existsSync(join(root, ".github", "workflows", "secrets.yml"))).toBe(true);
     expect(existsSync(join(root, ".github", "workflows", "commits.yml"))).toBe(true);
     expect(existsSync(join(root, ".githooks", "commit-msg"))).toBe(true);
+    expect(existsSync(join(root, ".mcp.json"))).toBe(false);
+    expect(existsSync(join(root, ".agents", "mcp_config.json"))).toBe(false);
     const agents = await readFile(join(root, "AGENTS.md"), "utf8");
     expect(agents).not.toContain("falsework:begin");
     expect(agents).toContain("## Code standards");
+  });
+
+  it("refreshes Falsework-owned files on sync without touching the rest", async () => {
+    await init({ directory: root, name: "refresh", yes: true }, scriptedPrompter([]));
+    const agentsPath = join(root, "AGENTS.md");
+    const guidePath = join(root, ".falsework", "phases", "architecture.md");
+    const agents = await readFile(agentsPath, "utf8");
+    await writeFile(
+      agentsPath,
+      agents
+        .replace("## Code standards", "## Code standards\n\nTeam note.")
+        .replace("call `status`", "run an old command"),
+    );
+    await writeFile(guidePath, "stale guide\n");
+    await sync(root, undefined);
+    const refreshed = await readFile(agentsPath, "utf8");
+    expect(refreshed).toContain("Team note.");
+    expect(refreshed).toContain("call `status`");
+    expect(refreshed).not.toContain("run an old command");
+    expect(await readFile(guidePath, "utf8")).toContain("# Phase 2: Architecture");
   });
 
   it("marks projects with existing code as adopted", async () => {

@@ -21,6 +21,7 @@ describe("guardCommand", () => {
     "npx @falsework/cli advance",
     "npx @falsework/cli@0.3.0 gate",
     "falsework eject --force",
+    'node "C:/Users/dev/falsework/dist/cli.js" advance',
     "npx @falsework/cli slice finish pdf-export --merge",
     'echo \'{"stage":"complete"}\' > .falsework/state.json',
     "sed -i 's/discovery/release/' .falsework/state.json",

@@ -5,6 +5,7 @@ import { stripFalseworkBlock } from "../src/commands/eject.js";
 import { normalizeManifest } from "../src/core/manifest.js";
 import { isPast, nextStage, phasesFor } from "../src/core/phases.js";
 import { render, targetPath } from "../src/core/templates.js";
+import { buildChanged } from "../src/core/version.js";
 import { packageManager, renderCiWorkflow } from "../src/presets/package-manager.js";
 
 describe("phases", () => {
@@ -90,5 +91,14 @@ describe("package managers", () => {
 
   it("falls back to npm", () => {
     expect(packageManager("TBD").run("test")).toBe("npm test");
+  });
+});
+
+describe("stale MCP server detection", () => {
+  it("notices a rebuild or a new version", () => {
+    const started = { version: "0.4.2", builtAt: 100 };
+    expect(buildChanged(started, { version: "0.4.2", builtAt: 100 })).toBe(false);
+    expect(buildChanged(started, { version: "0.4.2", builtAt: 200 })).toBe(true);
+    expect(buildChanged(started, { version: "0.4.3", builtAt: 100 })).toBe(true);
   });
 });

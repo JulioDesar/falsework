@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import { adr } from "./commands/adr.js";
 import { advance } from "./commands/advance.js";
 import { check } from "./commands/check.js";
+import { doctor } from "./commands/doctor.js";
 import { eject } from "./commands/eject.js";
 import { gate } from "./commands/gate.js";
 import { hook } from "./commands/hook.js";
@@ -25,6 +26,7 @@ Commands
   init                 Set up Falsework in the current folder
   status               Show the current phase, rule violations and exit criteria
   check                Verify the rules for the current phase (use in CI)
+  doctor               Check that git, the commit hook and the MCP server work
   gate                 Answer the comprehension gate of the current phase (human only)
   advance              Move to the next phase when its exit criteria are met
   adr <title>          Create a new architecture decision record
@@ -34,6 +36,7 @@ Commands
   slice finish <name>  Verify a slice; with --merge, merge it and remove the worktree
   sync                 Regenerate agent files, agent hooks and the commit hook
   hook <event>         Entry point for agent hooks (session-start, pre-tool-use, stop)
+  mcp                  Start the MCP server that AI tools use from the chat
   eject                Remove the falsework after the final gate
 
 Options
@@ -113,6 +116,7 @@ const COMMANDS: Record<string, Handler> = {
     ),
   ),
   status: done(({ values }) => status(values.cwd)),
+  doctor: ({ values }) => doctor(values.cwd),
   check: ({ values }) => check({ directory: values.cwd, json: values.json, exit: values.exit }),
   gate: done(({ values }) => withPrompter((prompter) => gate(values.cwd, prompter))),
   advance: ({ values }) => advance({ directory: values.cwd, runCommands: !values["no-run"] }),
@@ -126,7 +130,12 @@ const COMMANDS: Record<string, Handler> = {
       merge: values.merge,
       runCommands: !values["no-run"],
     }),
-  hook: ({ values, positionals }) => hook(positionals[1], values.cwd),
+  hook: ({ values, positionals }) => hook(positionals[1], values.cwd, positionals[2]),
+  mcp: async ({ values }) => {
+    const { serveMcp } = await import("./commands/mcp.js");
+    await serveMcp(values.cwd);
+    return 0;
+  },
   sync: done(({ values }) => sync(values.cwd, values.agents)),
   eject: done(({ values }) =>
     withPrompter((prompter) => eject({ directory: values.cwd, force: values.force }, prompter)),

@@ -8,7 +8,7 @@ export interface AgentFile {
 const POINTER =
   "All instructions for this repository live in AGENTS.md at the repository root. Read it before doing anything else and follow it exactly.";
 
-export const AGENT_FILES: Record<AgentTarget, AgentFile> = {
+export const AGENT_FILES: Partial<Record<AgentTarget, AgentFile>> = {
   claude: {
     path: "CLAUDE.md",
     content: `# CLAUDE.md\n\n${POINTER}\n\n@AGENTS.md\n`,

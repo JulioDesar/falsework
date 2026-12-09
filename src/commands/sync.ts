@@ -1,7 +1,11 @@
 import { join } from "node:path";
 import { AGENT_FILES } from "../core/agent-files.js";
 import { CLAUDE_SETTINGS, usesAgentHooks, writeAgentHooks } from "../core/agent-hooks.js";
+import { ANTIGRAVITY_HOOKS, writeAntigravityHooks } from "../core/antigravity-hooks.js";
 import { COMMIT_HOOK, writeCommitHook } from "../core/commit-hook.js";
+import { ensureIgnored } from "../core/ignored.js";
+import { refreshManagedFiles } from "../core/managed-files.js";
+import { writeMcpConfigs } from "../core/mcp-config.js";
 import { loadContext } from "../core/context.js";
 import { readTextIfExists, writeText } from "../core/fs.js";
 import type { Manifest } from "../core/manifest.js";
@@ -11,7 +15,11 @@ import { print, style } from "../core/ui.js";
 export async function writeAgentFiles(root: string, targets: AgentTarget[]): Promise<string[]> {
   const written: string[] = [];
   for (const target of targets) {
-    const { path, content } = AGENT_FILES[target];
+    const file = AGENT_FILES[target];
+    if (file === undefined) {
+      continue;
+    }
+    const { path, content } = file;
     const current = await readTextIfExists(join(root, path));
     if (current?.includes("AGENTS.md") === true) {
       continue;
@@ -41,6 +49,14 @@ export async function writeGeneratedFiles(
   if (usesAgentHooks(targets) && (await writeAgentHooks(root))) {
     written.push(CLAUDE_SETTINGS);
   }
+  if (targets.includes("antigravity") && (await writeAntigravityHooks(root))) {
+    written.push(ANTIGRAVITY_HOOKS);
+  }
+  written.push(...(await writeMcpConfigs(root, targets)));
+  written.push(...(await refreshManagedFiles(root)));
+  if ((await ensureIgnored(root)).length > 0) {
+    written.push(".gitignore (Falsework local files)");
+  }
   return { written, hookActive: commitHook.activated };
 }
 
@@ -55,7 +71,7 @@ export async function sync(directory: string, agents: string | undefined): Promi
     print(`  ${style.green("+")} ${file}`);
   }
   if (report.written.length === 0) {
-    print("Agent files, agent hooks and the commit hook are up to date.");
+    print("Agent files, agent hooks, MCP server entries and the commit hook are up to date.");
   }
   if (!report.hookActive) {
     print(style.yellow("  Commit hook not active: run `git init` and then `git config core.hooksPath .githooks`."));
