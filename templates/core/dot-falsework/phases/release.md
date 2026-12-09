@@ -15,6 +15,5 @@
 - `docs/runbook.md` has no `<!-- fill` markers.
 - Every item in `.falsework/checklists/release.md` is ticked.
 - The `lint`, `typecheck`, `test` and `build` commands pass.
-- The human answered the Release gate.
 
-After this phase the project is complete. When the human wants, call the `eject` tool: they answer a final gate and the falsework is removed.
+After this phase the project is complete. When the human wants, call the `eject` tool: they confirm and the falsework is removed.

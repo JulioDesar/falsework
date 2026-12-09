@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { readTextIfExists, writeText } from "./fs.js";
 
-export const LOCAL_ONLY_FILES = [".falsework/gates/.pending.json", ".falsework/.activity.json"];
+export const LOCAL_ONLY_FILES = [".falsework/.pending.json", ".falsework/.activity.json"];
 
 export async function ensureIgnored(root: string, entries = LOCAL_ONLY_FILES): Promise<string[]> {
   const path = join(root, ".gitignore");

@@ -65,14 +65,12 @@ This project is being built in phases under [Falsework](https://www.npmjs.com/pa
 - At session start, call `status` and read `.falsework/phases/<current-phase>.md`.
 - Work only on what the current phase allows. Source files before the `foundation` phase fail CI.
 - Call `check` before reporting a task as done.
-- Some steps belong to the human. Their tools show the human a form in the chat, and only the human can fill it:
-  - `gate`: comprehension questions, answered by the human in their own words. **Never answer, draft, suggest or hint at gate answers**, before or after calling the tool.
-  - `advance`: moves to the next phase after the human confirms.
-  - `slice_merge`: merges a slice after the human confirms.
-  - `eject`: removes the falsework after the final gate.
-  Call them when the human asks for that step, or offer to when the exit criteria are met.
-  When a form cannot be shown, the tool moves the step into the chat: it tells you which question to ask. Ask it word for word and add nothing. Falsework reads the human's reply directly and tells you what to ask next. If a tool gives you a terminal command instead, pass it to the human.
-- Never edit `.falsework/state.json`, `.falsework/gates/`, the phase guides, or the hook and MCP configuration files.
+- Three steps need the human's confirmation, which only the human can give:
+  - `advance`: moves to the next phase once its exit criteria pass.
+  - `slice_merge`: merges a slice into the main branch.
+  - `eject`: removes the falsework after the last phase.
+  When the exit criteria are met, tell the human and offer the step; call the tool when they agree. The tool asks them to confirm in a form, or in the chat when forms are not available: then ask the confirmation question it gives you, word for word. Falsework reads the human's reply directly. If a tool gives you a terminal command instead, pass it to the human.
+- Never edit `.falsework/state.json`, `.falsework/.pending.json`, the phase guides, or the hook and MCP configuration files.
 - Checklists in `.falsework/checklists/` are ticked only when the item is verifiably true. Mark an item `- [~] n/a: <reason>` only with the human's agreement.
 - Agent hooks enforce these rules: protected edits and human-only commands are blocked, and you cannot finish a task while `check` fails. If a hook blocks you, follow its message; never try to work around it.
 - During Delivery, work happens in slices: one git worktree and branch per slice (`slice/<name>`), with a spec in `docs/slices/<name>.md`. Stay inside your slice. Only the human merges, through `slice_merge`.

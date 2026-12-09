@@ -77,7 +77,7 @@ export async function sessionBriefing(context: ProjectContext): Promise<string> 
   return [
     `Falsework: ${manifest.name} (${state.profile} profile). Project rules are in AGENTS.md.`,
     `Use the falsework MCP tools with project="${context.root}": status, check, adr, slice_start, slice_list, slice_finish.`,
-    "The tools gate, advance, slice_merge and eject ask the human, in a form or in the chat. Call them when the human asks. Relay their questions word for word and never suggest answers.",
+    "The tools advance, slice_merge and eject ask the human to confirm, in a form or in the chat. Call them when the human asks for that step or agrees to it. Relay the confirmation question word for word.",
     ...(await phaseLines(context)),
     ...sliceLines(context),
     ...(violations.length > 0

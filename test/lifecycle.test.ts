@@ -7,7 +7,6 @@ import { exitCriteria } from "../src/checks/exit-criteria.js";
 import { runInvariants } from "../src/checks/invariants.js";
 import { advance } from "../src/commands/advance.js";
 import { eject } from "../src/commands/eject.js";
-import { gate } from "../src/commands/gate.js";
 import { init } from "../src/commands/init.js";
 import { sync } from "../src/commands/sync.js";
 import { applyTypescriptPreset } from "../src/presets/typescript.js";
@@ -21,8 +20,6 @@ function scriptedPrompter(answers: string[], interactive = true): Prompter {
     close: () => undefined,
   };
 }
-
-const LONG = "This answer is long enough and written by the human in their own words.";
 
 async function fillMarkers(root: string, file: string): Promise<void> {
   const path = join(root, file);
@@ -71,8 +68,6 @@ describe("project lifecycle", () => {
 
     expect(await advance({ directory: root, runCommands: false })).toBe(1);
     await fillMarkers(root, "docs/product.md");
-    await expect(gate(root, scriptedPrompter([LONG], false))).rejects.toThrow(/answered by a human/);
-    await gate(root, scriptedPrompter(["yes", LONG, LONG, LONG]));
     expect(await advance({ directory: root, runCommands: false })).toBe(0);
 
     await fillMarkers(root, "docs/architecture.md");
@@ -93,15 +88,6 @@ describe("project lifecycle", () => {
       join(root, "docs", "decisions", "0001-use-fastify.md"),
       "---\nstatus: accepted\ndependencies: [fastify]\n---\n\n# 0001. Use Fastify\n",
     );
-    await gate(
-      root,
-      scriptedPrompter([
-        "We use Python and Django because the team knows them well enough",
-        "We use TypeScript with Fastify because it is fast and the team knows it",
-        "Data lives in Postgres because we need transactions and relational queries",
-        LONG,
-      ]),
-    );
     expect(await advance({ directory: root, runCommands: false })).toBe(0);
 
     const context = await loadContext(root);
@@ -117,7 +103,7 @@ describe("project lifecycle", () => {
     const foundation = await exitCriteria(await loadContext(root), "foundation", { runCommands: false });
     expect(foundation.find((entry) => entry.id === "decided:commands")?.details).toEqual(["commands.dev is TBD"]);
 
-    await eject({ directory: root, force: true }, scriptedPrompter([]));
+    await eject({ directory: root, force: true });
     expect(existsSync(join(root, ".falsework"))).toBe(false);
     expect(existsSync(join(root, ".github", "workflows", "falsework.yml"))).toBe(false);
     expect(existsSync(join(root, ".github", "workflows", "secrets.yml"))).toBe(true);
@@ -142,7 +128,11 @@ describe("project lifecycle", () => {
         .replace("call `status`", "run an old command"),
     );
     await writeFile(guidePath, "stale guide\n");
+    await mkdir(join(root, ".falsework", "gates"), { recursive: true });
+    await writeFile(join(root, ".falsework", "gates", "README.md"), "old\n");
+    await writeFile(join(root, ".falsework", "gates", ".pending.json"), "{}\n");
     await sync(root, undefined);
+    expect(existsSync(join(root, ".falsework", "gates"))).toBe(false);
     const refreshed = await readFile(agentsPath, "utf8");
     expect(refreshed).toContain("Team note.");
     expect(refreshed).toContain("call `status`");
@@ -161,6 +151,18 @@ describe("project lifecycle", () => {
 
   it("refuses to eject before the last phase without --force", async () => {
     await init({ directory: root, name: "early", yes: true }, scriptedPrompter([]));
-    await expect(eject({ directory: root, force: false }, scriptedPrompter([]))).rejects.toThrow(/discovery phase/);
+    await expect(eject({ directory: root, force: false })).rejects.toThrow(/discovery phase/);
+  });
+
+  it("ejects only after the human confirms", async () => {
+    await init({ directory: root, name: "done", yes: true }, scriptedPrompter([]));
+    const context = await loadContext(root);
+    context.state.stage = "complete";
+    const { saveState } = await import("../src/core/state.js");
+    await saveState(root, context.state);
+    expect(await eject({ directory: root, force: false, confirm: async () => false })).toBe(1);
+    expect(existsSync(join(root, ".falsework"))).toBe(true);
+    expect(await eject({ directory: root, force: false, confirm: async () => true })).toBe(0);
+    expect(existsSync(join(root, ".falsework"))).toBe(false);
   });
 });

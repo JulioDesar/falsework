@@ -1,3 +1,4 @@
+import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { CLI } from "./context.js";
 import { exists, readTextIfExists, writeText } from "./fs.js";
@@ -6,7 +7,7 @@ import { renderTemplateFile, targetPath, templateFiles } from "./templates.js";
 import { VERSION } from "./version.js";
 
 const BLOCK = /<!-- falsework:begin -->[\s\S]*?<!-- falsework:end -->/;
-const MANAGED_DIRECTORIES = ["dot-falsework/phases", "dot-falsework/gates"];
+const MANAGED_DIRECTORIES = ["dot-falsework/phases"];
 
 async function writeIfChanged(path: string, content: string): Promise<boolean> {
   if ((await readTextIfExists(path)) === content) {
@@ -26,11 +27,29 @@ async function refreshAgentsBlock(root: string): Promise<boolean> {
   return writeIfChanged(path, current.replace(BLOCK, block));
 }
 
+const LEGACY_FILES = [".falsework/gates/README.md", ".falsework/gates/.pending.json"];
+const LEGACY_DIRECTORY = ".falsework/gates";
+
+async function removeLegacyFiles(root: string): Promise<string[]> {
+  const removed: string[] = [];
+  for (const file of LEGACY_FILES) {
+    if (exists(join(root, file))) {
+      await rm(join(root, file));
+      removed.push(`${file} (removed)`);
+    }
+  }
+  const directory = join(root, LEGACY_DIRECTORY);
+  if (exists(directory) && (await readdir(directory)).length === 0) {
+    await rm(directory, { recursive: true });
+  }
+  return removed;
+}
+
 export async function refreshManagedFiles(root: string): Promise<string[]> {
   if (!exists(join(root, FALSEWORK_DIR))) {
     return [];
   }
-  const written: string[] = [];
+  const written = await removeLegacyFiles(root);
   if (await refreshAgentsBlock(root)) {
     written.push("AGENTS.md (Falsework section)");
   }

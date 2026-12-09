@@ -15,7 +15,7 @@ Keep the newest entry on top. Keep entries short.
 
 **Next**
 
-- Answer the Discovery gate and advance to Architecture.
+- Finish Discovery and advance to Architecture.
 
 **Open questions**
 

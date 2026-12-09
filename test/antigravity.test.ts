@@ -17,7 +17,6 @@ import {
 import { loadContext } from "../src/core/context.js";
 
 const prompter = { interactive: false, ask: async () => "", close: () => undefined };
-const GOOD = "The human explains this in their own words with enough detail to pass";
 
 describe("Antigravity", () => {
   let root: string;
@@ -79,20 +78,20 @@ describe("Antigravity", () => {
 
   it("keeps Falsework's local files out of git", async () => {
     const gitignore = await readFile(join(root, ".gitignore"), "utf8");
-    expect(gitignore).toContain(".falsework/gates/.pending.json");
+    expect(gitignore).toContain(".falsework/.pending.json");
     expect(gitignore).toContain(".falsework/.activity.json");
     await writeFile(join(root, ".gitignore"), "node_modules/\n.env");
     const { ensureIgnored } = await import("../src/core/ignored.js");
     expect(await ensureIgnored(root)).toHaveLength(2);
     expect(await ensureIgnored(root)).toHaveLength(0);
     expect(await readFile(join(root, ".gitignore"), "utf8")).toBe(
-      "node_modules/\n.env\n.falsework/gates/.pending.json\n.falsework/.activity.json\n",
+      "node_modules/\n.env\n.falsework/.pending.json\n.falsework/.activity.json\n",
     );
   });
 
   it("blocks protected files and human-only commands", async () => {
     const write = await hook("pre-tool-use", {
-      toolCall: { name: "write_file", args: { Path: join(root, ".falsework", "gates", ".pending.json") } },
+      toolCall: { name: "write_file", args: { Path: join(root, ".falsework", ".pending.json") } },
     });
     expect(write.decision).toBe("deny");
     const command = await hook("pre-tool-use", {
@@ -115,7 +114,7 @@ describe("Antigravity", () => {
     expect(await hook("stop", { continuationActive: true })).toEqual({});
   });
 
-  it("runs the gate and the phase change in the chat when the form is closed", async () => {
+  it("confirms the phase change in the chat when the form is closed", async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await createMcpServer(tmpdir()).connect(serverTransport);
     const client = new Client({ name: "antigravity", version: "2" }, { capabilities: { elicitation: {} } });
@@ -126,15 +125,9 @@ describe("Antigravity", () => {
       return result.content[0]?.text ?? "";
     };
     const human = async (lastUserInput: string) => {
-      await hook("pre-invocation", { lastUserInput: "sim, pode dar o gate" });
+      await hook("pre-invocation", { lastUserInput: "pode avançar de fase" });
       return injected(await hook("pre-invocation", { lastUserInput }));
     };
-
-    expect(await call("gate")).toContain("started the discovery gate in the chat");
-    expect(await human("ok")).toContain("did not accept");
-    expect(await human(GOOD)).toContain("recorded the answer");
-    expect(await human(`${GOOD}.`)).toContain("recorded the answer");
-    expect(await human(`${GOOD}!`)).toContain("passed the discovery gate");
 
     expect(await call("advance")).toContain("Move the project to Architecture? (sim/não)");
     expect((await loadContext(root)).state.stage).toBe("discovery");
@@ -144,10 +137,9 @@ describe("Antigravity", () => {
   });
 
   it("reads Claude Code prompts for the same chat flow", async () => {
-    const context = await loadContext(root);
-    const { startChatGate } = await import("../src/core/chat-steps.js");
-    await startChatGate(context, "discovery");
-    const outcome = await handleHook("user-prompt-submit", { cwd: root, prompt: GOOD }, root);
-    expect(JSON.parse(outcome.stdout).hookSpecificOutput.additionalContext).toContain("recorded the answer");
+    const { askChatConfirmation } = await import("../src/core/chat-steps.js");
+    await askChatConfirmation(root, "advance", "Move to Architecture?");
+    const outcome = await handleHook("user-prompt-submit", { cwd: root, prompt: "sim" }, root);
+    expect(JSON.parse(outcome.stdout).hookSpecificOutput.additionalContext).toContain("confirmed");
   });
 });

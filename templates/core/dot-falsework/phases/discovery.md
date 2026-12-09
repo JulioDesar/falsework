@@ -22,6 +22,5 @@ If `falsework status` says the project is adopted, code already exists. Read it 
 ## Exit criteria
 
 - `docs/product.md` has no `<!-- fill` markers.
-- The human answered the Discovery gate (the `gate` tool shows them the questions).
 
 Then offer to advance; when the human agrees, call the `advance` tool and they confirm in the form.

@@ -5,7 +5,6 @@ import { advance } from "./commands/advance.js";
 import { check } from "./commands/check.js";
 import { doctor } from "./commands/doctor.js";
 import { eject } from "./commands/eject.js";
-import { gate } from "./commands/gate.js";
 import { hook } from "./commands/hook.js";
 import { init } from "./commands/init.js";
 import { preset } from "./commands/preset.js";
@@ -27,7 +26,6 @@ Commands
   status               Show the current phase, rule violations and exit criteria
   check                Verify the rules for the current phase (use in CI)
   doctor               Check that git, the commit hook and the MCP server work
-  gate                 Answer the comprehension gate of the current phase (human only)
   advance              Move to the next phase when its exit criteria are met
   adr <title>          Create a new architecture decision record
   preset <name>        Apply a stack preset (available: typescript)
@@ -37,7 +35,7 @@ Commands
   sync                 Regenerate agent files, agent hooks and the commit hook
   hook <event>         Entry point for agent hooks (session-start, pre-tool-use, stop)
   mcp                  Start the MCP server that AI tools use from the chat
-  eject                Remove the falsework after the final gate
+  eject                Remove the falsework after the last phase (human confirms)
 
 Options
   -C, --cwd <dir>      Run in another directory
@@ -45,7 +43,7 @@ Options
   --description <text> init: one-line description
   --profile <profile>  init: prototype | production | regulated
   --agents <list>      init, sync: claude,cursor,copilot,gemini
-  -y, --yes            init: accept defaults without prompting
+  -y, --yes            init: accept defaults; eject: skip the confirmation
   --json               check: machine-readable output
   --exit               check: also show the exit criteria of the current phase
   --no-run             advance, slice finish: do not run the project's commands
@@ -90,6 +88,15 @@ async function withPrompter<T>(action: (prompter: Prompter) => Promise<T>): Prom
   }
 }
 
+function terminalConfirmation(prompter: Prompter): (message: string) => Promise<boolean> {
+  return async (message) => {
+    if (!prompter.interactive) {
+      throw new FalseworkError("Confirmation needed. Run it in an interactive terminal, or add --yes.");
+    }
+    return /^(y|yes|s|sim)$/i.test((await prompter.ask(`${message} (yes/no)`)).trim());
+  };
+}
+
 type Handler = (parsed: Parsed) => Promise<number>;
 
 function done(action: (parsed: Parsed) => Promise<void>): Handler {
@@ -118,7 +125,6 @@ const COMMANDS: Record<string, Handler> = {
   status: done(({ values }) => status(values.cwd)),
   doctor: ({ values }) => doctor(values.cwd),
   check: ({ values }) => check({ directory: values.cwd, json: values.json, exit: values.exit }),
-  gate: done(({ values }) => withPrompter((prompter) => gate(values.cwd, prompter))),
   advance: ({ values }) => advance({ directory: values.cwd, runCommands: !values["no-run"] }),
   adr: done(({ values, positionals }) => adr(values.cwd, positionals.slice(1).join(" ") || undefined, values.deps)),
   preset: done(({ values, positionals }) => preset(values.cwd, positionals[1], values.force)),
@@ -137,9 +143,14 @@ const COMMANDS: Record<string, Handler> = {
     return 0;
   },
   sync: done(({ values }) => sync(values.cwd, values.agents)),
-  eject: done(({ values }) =>
-    withPrompter((prompter) => eject({ directory: values.cwd, force: values.force }, prompter)),
-  ),
+  eject: ({ values }) =>
+    withPrompter((prompter) =>
+      eject({
+        directory: values.cwd,
+        force: values.force,
+        confirm: values.yes ? undefined : terminalConfirmation(prompter),
+      }),
+    ),
 };
 
 async function dispatch(parsed: Parsed): Promise<number> {

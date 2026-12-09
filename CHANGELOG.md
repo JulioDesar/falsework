@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- Removed comprehension gates. They interrupted the work to re-ask what had just been decided, and could block progress on a rejected answer. The `gate` command and MCP tool, the gate exit criteria and the eject graduation gate are gone.
+- Moving to the next phase, merging a slice and ejecting still need the human's confirmation: a form when the AI tool shows forms, a `sim`/`não` in the chat otherwise, or the terminal.
+- `eject` asks for confirmation in the terminal; `--yes` skips it.
+- The pending confirmation file moved to `.falsework/.pending.json`. `sync` removes the leftover `.falsework/gates/` files from existing projects.
+
 ## 0.5.1
 
 - Fix Antigravity hooks: `SessionStart`, `PreInvocation` and `Stop` take plain command objects; only `PreToolUse` uses `matcher` with nested `hooks`. Antigravity ignored the old format, so chat replies were never read. `check` and `doctor` flag the old format; `sync` rewrites it.

@@ -16,7 +16,10 @@ const PROTECTED_PATHS: ProtectedPath[] = [
     prefix: ".falsework/state.json",
     reason: "Falsework state changes only through `falsework advance`, run by the human.",
   },
-  { prefix: ".falsework/gates/", reason: "Gate answers are written by the human with `falsework gate`." },
+  {
+    prefix: ".falsework/.pending.json",
+    reason: "Pending confirmations are answered by the human, and Falsework records them.",
+  },
   { prefix: ".falsework/phases/", reason: "Phase guides are the rules you follow, not something you edit." },
   {
     prefix: ".githooks/",
@@ -41,7 +44,7 @@ const PROTECTED_PATHS: ProtectedPath[] = [
 
 const SHELL_PROTECTED = [
   ".falsework/state.json",
-  ".falsework/gates",
+  ".falsework/.pending",
   ".falsework/phases",
   ".githooks",
   ".claude/settings",
@@ -69,7 +72,7 @@ const COMMAND_RULES: { pattern: RegExp; reason: string }[] = [
   },
   { pattern: /core\.hooksPath/, reason: "The hooks path is managed by Falsework. Do not change it." },
   { pattern: /disableAllHooks/, reason: "Disabling agent hooks is not allowed." },
-  { pattern: /(@falsework\/cli(@\S+)?|\bfalsework|cli\.js"?)\s+(advance|gate|eject)\b/, reason: HUMAN_ONLY },
+  { pattern: /(@falsework\/cli(@\S+)?|\bfalsework|cli\.js"?)\s+(advance|eject)\b/, reason: HUMAN_ONLY },
   { pattern: /(@falsework\/cli(@\S+)?|\bfalsework|cli\.js"?)\s+slice\s+finish\b.*--merge\b/, reason: HUMAN_ONLY },
 ];
 

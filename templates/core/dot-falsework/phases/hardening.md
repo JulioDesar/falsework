@@ -18,4 +18,3 @@
 ## Exit criteria
 
 - Every item in the security checklist (and the compliance checklist, if regulated) is `[x]` or `[~] n/a: <reason>`.
-- The human answered the Hardening gate.

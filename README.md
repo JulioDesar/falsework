@@ -14,28 +14,28 @@ AI agents write code fast. They also invent APIs, add dependencies nobody chose,
 
 Falsework fixes both sides:
 
-| For the agent                                                                                 | For the human                                                                           |
-| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| One machine-readable source of truth (`project.yaml`): stack, versions, commands, layer rules | Decisions are presented as options and recorded as ADRs                                 |
-| A short `AGENTS.md` that indexes the docs instead of dumping everything                       | Comprehension gates: you can't move on without explaining the project in your own words |
-| A worklog for handoff between sessions                                                        | A phase-by-phase path from idea to production                                           |
-| Rules enforced by tools and CI, not only by instructions                                      | Checklists for security, delivery and release                                           |
+| For the agent                                                                                 | For the human                                                      |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| One machine-readable source of truth (`project.yaml`): stack, versions, commands, layer rules | Decisions are presented as options and recorded as ADRs            |
+| A short `AGENTS.md` that indexes the docs instead of dumping everything                       | Phase changes, merges and eject happen only with your confirmation |
+| A worklog for handoff between sessions                                                        | A phase-by-phase path from idea to production                      |
+| Rules enforced by tools and CI, not only by instructions                                      | Checklists for security, delivery and release                      |
 
 **Principle: instructions explain, tools enforce.** Agents forget instructions in long sessions and humans click "accept" without reading. A red CI job doesn't depend on either.
 
 ## How it works
 
-A project moves through phases. Each phase has a guide for the agent (`.falsework/phases/*.md`), exit criteria checked by the CLI, and a gate the human answers.
+A project moves through phases. Each phase has a guide for the agent (`.falsework/phases/*.md`) and exit criteria checked by the CLI. Moving to the next phase takes the human's confirmation.
 
-| Phase            | What happens                                                               | Exit criteria                                                                 |
-| ---------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| **Discovery**    | Problem, users, data, non-goals. No technology talk.                       | `docs/product.md` complete + gate                                             |
-| **Architecture** | Stack and structure chosen from options, each decision recorded as an ADR. | Architecture doc, glossary, `project.yaml` stack decided, accepted ADR + gate |
-| **Foundation**   | Tooling, CI, tests, config. No features.                                   | Commands defined and **actually passing**, CI, `.env.example` + gate          |
-| **Hardening**    | Auth, authorization, validation, secrets, data safety.                     | Security checklist (+ compliance if regulated) + gate                         |
-| **Delivery**     | Features in small, tested, explained slices.                               | Delivery checklist, commands passing + gate                                   |
-| **Release**      | Deploy, rollback, monitoring, backups.                                     | Runbook, release checklist, commands passing + gate                           |
-| **Eject**        | Final gate, then the falsework is removed.                                 |                                                                               |
+| Phase            | What happens                                                               | Exit criteria                                                          |
+| ---------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Discovery**    | Problem, users, data, non-goals. No technology talk.                       | `docs/product.md` complete                                             |
+| **Architecture** | Stack and structure chosen from options, each decision recorded as an ADR. | Architecture doc, glossary, `project.yaml` stack decided, accepted ADR |
+| **Foundation**   | Tooling, CI, tests, config. No features.                                   | Commands defined and **actually passing**, CI, `.env.example`          |
+| **Hardening**    | Auth, authorization, validation, secrets, data safety.                     | Security checklist (+ compliance if regulated)                         |
+| **Delivery**     | Features in small, tested, explained slices.                               | Delivery checklist, commands passing                                   |
+| **Release**      | Deploy, rollback, monitoring, backups.                                     | Runbook, release checklist, commands passing                           |
+| **Eject**        | The human confirms, then the falsework is removed.                         |                                                                        |
 
 ### Profiles
 
@@ -43,31 +43,20 @@ A project moves through phases. Each phase has a guide for the agent (`.falsewor
 - `production`: every phase.
 - `regulated`: every phase plus a compliance checklist (LGPD, GDPR, HIPAA, PCI).
 
-### Gates
-
-`falsework gate` asks the human a few questions about the current phase. Answers must be in their own words (any language) and are checked:
-
-- trivial answers ("yes", "ok") are rejected;
-- answers must agree with `project.yaml` (say "MongoDB" when the manifest says PostgreSQL and the gate fails);
-- the Delivery gate requires real paths of a source file and the test that covers it.
-
-Gates only run in an interactive terminal, so an agent running commands in the background can't answer them. Answers are saved in `.falsework/gates/` as an audit trail.
-
 ## Work from the chat
 
 You don't need to switch between the terminal and your AI tool. `init` registers a Falsework MCP server in each tool you use, so the agent calls Falsework directly:
 
-| Tool                                        | Who                  | What happens                                                                                                                       |
-| ------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `status`, `check`                           | agent                | Phase, open criteria, rule violations                                                                                              |
-| `adr`                                       | agent                | New decision record                                                                                                                |
-| `slice_start`, `slice_list`, `slice_finish` | agent                | Worktree slices                                                                                                                    |
-| `gate`                                      | **human, in a form** | The questions appear in a form in the chat. Your typed answers go straight to Falsework; the agent never sees the form or fills it |
-| `advance`                                   | **human confirms**   | Checks every exit criterion and runs the project's commands, then asks you to confirm                                              |
-| `slice_merge`                               | **human confirms**   | Verifies the slice and merges only after you confirm                                                                               |
-| `eject`                                     | **human, in a form** | Final gate, then the falsework is removed                                                                                          |
+| Tool                                        | Who                | What happens                                                                          |
+| ------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------- |
+| `status`, `check`                           | agent              | Phase, open criteria, rule violations                                                 |
+| `adr`                                       | agent              | New decision record                                                                   |
+| `slice_start`, `slice_list`, `slice_finish` | agent              | Worktree slices                                                                       |
+| `advance`                                   | **human confirms** | Checks every exit criterion and runs the project's commands, then asks you to confirm |
+| `slice_merge`                               | **human confirms** | Verifies the slice and merges only after you confirm                                  |
+| `eject`                                     | **human confirms** | After the last phase, removes the falsework once you confirm                          |
 
-Human steps use [MCP elicitation](https://modelcontextprotocol.io/specification/latest/client/elicitation): the server asks the client to show a form to the person, and the answer goes from the person to the server without passing through the model. A client that can't show forms gets the terminal command instead, so nothing human-only ever runs on the agent's word alone.
+Confirmations use [MCP elicitation](https://modelcontextprotocol.io/specification/latest/client/elicitation): the server asks the client to show a confirmation form to the person, and the answer goes from the person to the server without passing through the model. A client that can't show forms gets the terminal command instead, so nothing human-only ever runs on the agent's word alone.
 
 | AI tool           | Config written by `init` / `sync` | Target        |
 | ----------------- | --------------------------------- | ------------- |
@@ -81,13 +70,11 @@ Each tool asks you to approve a project MCP server the first time. Approve `fals
 
 ### When the AI tool can't show forms
 
-Some clients declare form support but close forms on their own (Antigravity, the Claude Code VS Code extension), and some have none. Then the human step continues in the chat:
+Some clients declare form support but close forms on their own (Antigravity, the Claude Code VS Code extension), and some have none. Then the confirmation happens in the chat:
 
 1. The tool tells the agent which question to ask, word for word.
-2. You answer in the chat, as usual.
-3. A Falsework hook reads your message directly from the AI tool (`lastUserInput` in Antigravity, the submitted prompt in Claude Code), validates it and tells the agent what to ask next. The agent relays questions; it cannot answer for you.
-
-Reply `cancelar` to stop a gate, or start a message with `?` to ask the agent something first. Confirmations take a clear `sim` or `não`.
+2. You reply `sim` or `não` in the chat, as usual.
+3. A Falsework hook reads your message directly from the AI tool (`lastUserInput` in Antigravity, the submitted prompt in Claude Code) and records the confirmation. The agent relays the question; it cannot confirm for you.
 
 If the agent doesn't see the tools, run `falsework doctor`. It starts the server the way your AI tool does and tells you what is wrong. When doctor passes, restart the AI tool or reload its MCP servers and open a new conversation.
 
@@ -95,12 +82,12 @@ If the agent doesn't see the tools, run `falsework doctor`. It starts the server
 
 Rules in CI catch problems after the fact. Agent hooks stop them while the agent works. `init` and `sync` register Falsework in `.claude/settings.json`, which Claude Code reads and Cursor and Grok Build import:
 
-| Moment             | What Falsework does                                                                                                                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Session start      | Tells the agent the current phase, its guide, open exit criteria, rule violations, and its slice                                              |
-| Before a file edit | Blocks protected files (state, gates, phase guides, git hooks, agent settings, Falsework workflows) and source code before Foundation         |
-| Before a command   | Blocks `--no-verify`, `git commit -n`, changing `core.hooksPath`, `disableAllHooks`, shell writes to protected files, and human-only commands |
-| Before finishing   | Refuses to let the agent stop while `falsework check` fails, and tells it what to fix                                                         |
+| Moment             | What Falsework does                                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Session start      | Tells the agent the current phase, its guide, open exit criteria, rule violations, and its slice                                                      |
+| Before a file edit | Blocks protected files (state, pending confirmations, phase guides, git hooks, agent settings, Falsework workflows) and source code before Foundation |
+| Before a command   | Blocks `--no-verify`, `git commit -n`, changing `core.hooksPath`, `disableAllHooks`, shell writes to protected files, and human-only commands         |
+| Before finishing   | Refuses to let the agent stop while `falsework check` fails, and tells it what to fix                                                                 |
 
 Blocked actions come back to the agent with the reason, so it corrects course instead of failing silently. Hooks fail open on internal errors, so a Falsework bug never freezes your agent. They are removed on eject.
 
@@ -187,9 +174,8 @@ npx @falsework/cli status
 | `adr "<title>" [--deps a,b]` | agent          | Creates a numbered decision record                                                             |
 | `preset <name>`              | agent          | Applies stack tooling (`typescript`) during Foundation                                         |
 | `sync [--agents list]`       | anyone         | Writes `CLAUDE.md`, `GEMINI.md`, `.cursor/rules`, Copilot instructions pointing to `AGENTS.md` |
-| `gate`                       | **human only** | Comprehension questions for the current phase                                                  |
 | `advance [--no-run]`         | **human only** | Runs the project's commands and moves to the next phase                                        |
-| `eject [--force]`            | **human only** | Final gate, then removes the falsework                                                         |
+| `eject [--force] [--yes]`    | **human only** | After the last phase, asks for confirmation and removes the falsework                          |
 
 ## What a project looks like
 
@@ -208,7 +194,7 @@ npx @falsework/cli status
 │   ├── runbook.md         # deploy, rollback, incidents
 │   ├── slices/            # one spec per slice of work
 │   └── decisions/         # ADRs; every dependency must be listed in one
-├── .falsework/            # removed on eject: state, phase guides, checklists, gate answers
+├── .falsework/            # removed on eject: state, phase guides, checklists
 ├── .githooks/commit-msg   # Conventional Commits, generated from project.yaml
 └── .github/workflows/     # falsework.yml (removed on eject), secrets.yml, commits.yml, ci.yml (preset)
 ```
@@ -219,7 +205,7 @@ Run `init` in a project that already has code and it is marked **adopted**: the 
 
 ## Limits
 
-Falsework is a guardrail, not DRM. Agent hooks block the obvious ways to edit `.falsework/state.json` or skip checks, but an agent with a shell can still find a creative path (a script that writes the file indirectly, for example). Those changes show up in the git history, and gate answers are timestamped. Treat a commit that touches `.falsework/` without a human as a red flag in review.
+Falsework is a guardrail, not DRM. Agent hooks block the obvious ways to edit `.falsework/state.json` or skip checks, but an agent with a shell can still find a creative path (a script that writes the file indirectly, for example). Those changes show up in the git history. Treat a commit that touches `.falsework/` without a human as a red flag in review.
 
 Hooks run through `npx`, which adds a fraction of a second per tool call after the first download. In Node projects, adding `@falsework/cli` as a dev dependency makes it faster.
 

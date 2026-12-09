@@ -64,16 +64,6 @@ async function checklistComplete(root: string, name: string): Promise<CheckResul
   return result(`checklist:${name}`, title, checklistProblems(text, name), "pending");
 }
 
-function gateAnswered(context: ProjectContext, phase: PhaseId): CheckResult {
-  const answered = context.state.gates[phase] !== undefined;
-  return result(
-    `gate:${phase}`,
-    `The human answered the ${phase} gate`,
-    answered ? [] : ["The human answers it with the `gate` tool or `falsework gate`"],
-    "pending",
-  );
-}
-
 function manifestDecided(context: ProjectContext, section: "stack" | "commands"): CheckResult {
   const fields = undecidedFields(context.manifest[section], section);
   if (
@@ -191,5 +181,5 @@ export async function exitCriteria(
       commandsPass(context, options),
     ],
   };
-  return [...(await criteria[phase]()), gateAnswered(context, phase)];
+  return criteria[phase]();
 }

@@ -46,12 +46,6 @@ async function connect(root: string, responder: Responder | null, serverStart = 
   return { client, messages, call };
 }
 
-function answers(...texts: string[]): Responder {
-  return () => ({ action: "accept", content: { answer: texts.shift() ?? "" } });
-}
-
-const GOOD = "The human explains this in their own words with enough detail to pass";
-
 describe("MCP server", () => {
   let root: string;
 
@@ -72,18 +66,7 @@ describe("MCP server", () => {
     const { client } = await connect(root, null);
     const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
     expect(names).toEqual(
-      [
-        "adr",
-        "advance",
-        "check",
-        "eject",
-        "gate",
-        "slice_finish",
-        "slice_list",
-        "slice_merge",
-        "slice_start",
-        "status",
-      ].sort(),
+      ["adr", "advance", "check", "eject", "slice_finish", "slice_list", "slice_merge", "slice_start", "status"].sort(),
     );
   });
 
@@ -95,45 +78,7 @@ describe("MCP server", () => {
     expect(check.text).toContain("All rules pass.");
   });
 
-  it("asks the gate questions in forms and retries with feedback", async () => {
-    const session = await connect(root, answers("sim", GOOD, GOOD, GOOD));
-    const result = await session.call("gate");
-    expect(result.isError).toBe(false);
-    expect(result.text).toContain("Gate passed");
-    expect(session.messages[0]).toContain("what problem does this project solve");
-    expect(session.messages[1]).toMatch(/at least 8 words[\s\S]*what problem does this project solve/);
-    expect((await loadContext(root)).state.gates.discovery).toBeDefined();
-  });
-
-  it("switches to the chat when the form is closed", async () => {
-    const session = await connect(root, () => ({ action: "cancel" }));
-    const result = await session.call("gate");
-    expect(result.isError).toBe(false);
-    expect(result.text).toContain("started the discovery gate in the chat");
-    expect(result.text).toContain("what problem does this project solve");
-    expect((await loadContext(root)).state.gates.discovery).toBeUndefined();
-  });
-
-  it("uses the chat when the client cannot show forms", async () => {
-    const { call } = await connect(root, null);
-    expect((await call("gate")).text).toContain("in the chat");
-  });
-
-  it("falls back to the terminal without forms or chat hooks", async () => {
-    const other = await mkdtemp(join(tmpdir(), "falsework-mcp-cursor-"));
-    await init({ directory: other, name: "cursor-only", yes: true, agents: "cursor" }, prompter);
-    const { call } = await connect(other, null);
-    for (const tool of ["gate", "eject"]) {
-      const result = await call(tool);
-      expect(result.isError).toBe(true);
-    }
-    expect((await call("gate")).text).toContain("in a terminal");
-    await rm(other, { recursive: true, force: true });
-  });
-
-  it("advances only after the human confirms", async () => {
-    await (await connect(root, answers(GOOD, GOOD, GOOD))).call("gate");
-
+  it("advances only after the human confirms in the form", async () => {
     const declined = await connect(root, () => ({ action: "accept", content: { confirm: false } }));
     const stay = await declined.call("advance");
     expect(stay.isError).toBe(true);
@@ -145,23 +90,48 @@ describe("MCP server", () => {
     expect((await loadContext(root)).state.stage).toBe("architecture");
   });
 
+  it("switches to the chat when the form is closed", async () => {
+    const session = await connect(root, () => ({ action: "cancel" }));
+    const result = await session.call("advance");
+    expect(result.isError).toBe(false);
+    expect(result.text).toContain("Move the project to Architecture? (sim/não)");
+    expect((await loadContext(root)).state.stage).toBe("discovery");
+  });
+
+  it("uses the chat when the client cannot show forms", async () => {
+    const { call } = await connect(root, null);
+    expect((await call("advance")).text).toContain("(sim/não)");
+  });
+
+  it("falls back to the terminal without forms or chat hooks", async () => {
+    const other = await mkdtemp(join(tmpdir(), "falsework-mcp-cursor-"));
+    await init({ directory: other, name: "cursor-only", yes: true, agents: "cursor" }, prompter);
+    const product = join(other, "docs", "product.md");
+    await writeFile(product, (await readFile(product, "utf8")).replace(/<!--\s*fill:[\s\S]*?-->/g, "Filled."));
+    const { call } = await connect(other, null);
+    const result = await call("advance");
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain("in a terminal");
+    await rm(other, { recursive: true, force: true });
+  });
+
   it("does not ask for confirmation while exit criteria fail", async () => {
+    await writeFile(join(root, "docs", "product.md"), "# Product\n\n<!-- fill: problem -->\n");
     const session = await connect(root, () => ({ action: "accept", content: { confirm: true } }));
     const result = await session.call("advance");
     expect(result.isError).toBe(true);
-    expect(result.text).toContain("The human answered the discovery gate");
+    expect(result.text).toContain("docs/product.md is complete");
     expect(session.messages).toEqual([]);
   });
 
   it("finds the project from the path the agent passes when started elsewhere", async () => {
-    const session = await connect(root, answers(GOOD, GOOD, GOOD), tmpdir());
+    const session = await connect(root, () => ({ action: "accept", content: { confirm: true } }), tmpdir());
     const lost = await session.call("status");
     expect(lost.isError).toBe(true);
     expect(lost.text).toContain("`project` set to the absolute path");
-
     expect((await session.call("status", { project: root })).text).toContain("Current phase: Discovery");
     expect((await session.call("check", { project: join(root, "docs") })).isError).toBe(false);
-    expect((await session.call("gate", { project: root })).text).toContain("Gate passed");
+    expect((await session.call("advance", { project: root })).isError).toBe(false);
   });
 
   it("creates ADRs from the chat", async () => {

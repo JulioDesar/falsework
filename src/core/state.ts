@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { FalseworkError } from "./errors.js";
 import { exists, readText, writeText } from "./fs.js";
-import { isProfile, isStage, type PhaseId, type Profile, type Stage } from "./phases.js";
+import { isProfile, isStage, type Profile, type Stage } from "./phases.js";
 
 export const FALSEWORK_DIR = ".falsework";
 export const STATE_FILE = join(FALSEWORK_DIR, "state.json");
@@ -20,7 +20,6 @@ export interface State {
   stage: Stage;
   adopted: boolean;
   agentTargets: AgentTarget[];
-  gates: Partial<Record<PhaseId | "graduation", string>>;
   history: StageEntry[];
 }
 
@@ -47,7 +46,6 @@ export function createState(profile: Profile, agentTargets: AgentTarget[], adopt
     stage: "discovery",
     adopted,
     agentTargets,
-    gates: {},
     history: [{ stage: "discovery", enteredAt: now.toISOString() }],
   };
 }
@@ -77,7 +75,6 @@ function parseState(raw: unknown): State {
     stage: candidate.stage,
     adopted: candidate.adopted === true,
     agentTargets: (candidate.agentTargets ?? []).filter(isAgentTarget),
-    gates: candidate.gates ?? {},
     history: candidate.history ?? [],
   };
 }

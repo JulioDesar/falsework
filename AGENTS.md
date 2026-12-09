@@ -8,7 +8,7 @@ Instructions for AI agents working on the Falsework CLI itself.
 | ----------------------- | ------------------------------------------------------------------------------------ |
 | `src/cli.ts`            | Argument parsing and command dispatch                                                |
 | `src/commands/`         | One file per command                                                                 |
-| `src/core/`             | Manifest, state, phases, gates, ADRs, templates, filesystem, UI                      |
+| `src/core/`             | Manifest, state, phases, chat confirmations, ADRs, templates, filesystem, UI         |
 | `src/checks/`           | Invariant rules (`invariants.ts`, `code-rules.ts`) and phase exit criteria           |
 | `src/presets/`          | Stack presets                                                                        |
 | `templates/core/`       | Files written by `init`. Path segments starting with `dot-` become `.`               |
@@ -41,7 +41,7 @@ This project follows the rules it enforces:
 
 ## Commits
 
-Conventional Commits in English, enforced by `.githooks/commit-msg`: `feat(gates): reject answers without file paths`. Never use `--no-verify`.
+Conventional Commits in English, enforced by `.githooks/commit-msg`: `feat(slices): copy local env files into new worktrees`. Never use `--no-verify`.
 
 ## Done means
 

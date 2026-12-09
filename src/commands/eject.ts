@@ -6,8 +6,6 @@ import { ANTIGRAVITY_HOOKS, removeAntigravityHooks } from "../core/antigravity-h
 import { CLI, loadContext } from "../core/context.js";
 import { FalseworkError } from "../core/errors.js";
 import { exists, readTextIfExists, writeText } from "../core/fs.js";
-import { runGate } from "../core/gates.js";
-import type { Prompter } from "../core/prompt.js";
 import { FALSEWORK_DIR } from "../core/state.js";
 import { heading, print, style } from "../core/ui.js";
 
@@ -26,6 +24,7 @@ export function stripFalseworkBlock(text: string): string {
 export interface EjectOptions {
   directory: string;
   force: boolean;
+  confirm?: ((message: string) => Promise<boolean>) | undefined;
 }
 
 async function removeTemporaryFiles(root: string): Promise<string[]> {
@@ -53,7 +52,7 @@ async function removeTemporaryFiles(root: string): Promise<string[]> {
   return removed;
 }
 
-export async function eject(options: EjectOptions, prompter: Prompter, now = new Date()): Promise<void> {
+export async function eject(options: EjectOptions): Promise<number> {
   const context = await loadContext(options.directory);
   if (context.state.stage !== "complete" && !options.force) {
     throw new FalseworkError(
@@ -61,11 +60,13 @@ export async function eject(options: EjectOptions, prompter: Prompter, now = new
     );
   }
   if (options.force) {
-    print(style.yellow("Forced eject: skipping the remaining phases and the final gate."));
-  } else if (context.state.gates.graduation === undefined) {
-    print("Final gate before removing the falsework.");
-    print();
-    await runGate(context, "graduation", prompter, now);
+    print(style.yellow("Forced eject: skipping the remaining phases."));
+  } else if (
+    options.confirm !== undefined &&
+    !(await options.confirm("Every phase is complete. Remove the falsework from this project?"))
+  ) {
+    print("The falsework stays. The human did not confirm.");
+    return 1;
   }
 
   const removed = await removeTemporaryFiles(context.root);
@@ -81,4 +82,5 @@ export async function eject(options: EjectOptions, prompter: Prompter, now = new
   print("  the stack's lint, type and test tooling, and every CI workflow except falsework.yml.");
   print();
   print(style.dim('Commit the result: git commit -am "chore: eject falsework"'));
+  return 0;
 }

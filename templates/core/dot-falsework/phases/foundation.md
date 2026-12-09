@@ -26,4 +26,3 @@ From this phase on, work can be isolated in slices (the `slice_start` tool), eac
 - The `lint`, `typecheck`, `test` and `build` commands pass (checked by `advance`).
 - A CI workflow besides `falsework.yml` exists.
 - `.env.example` exists.
-- The human answered the Foundation gate.

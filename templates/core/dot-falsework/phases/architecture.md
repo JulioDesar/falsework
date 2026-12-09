@@ -26,4 +26,3 @@ If code already exists, document the architecture **as it is**, not as it should
 - `docs/architecture.md` and `docs/glossary.md` have no `<!-- fill` markers.
 - `project.yaml` has no `TBD` in `stack` or `architecture.style`.
 - At least one ADR with `status: accepted`.
-- The human answered the Architecture gate.

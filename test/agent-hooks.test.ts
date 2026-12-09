@@ -123,7 +123,7 @@ describe("hook events", () => {
     await mkdir(join(root, "docs", "deep"), { recursive: true });
     const nested = await handleHook(
       "pre-tool-use",
-      { cwd: join(root, "docs", "deep"), tool_input: { command: "falsework gate" } },
+      { cwd: join(root, "docs", "deep"), tool_input: { command: "falsework advance" } },
       root,
     );
     expect(nested.exitCode).toBe(2);

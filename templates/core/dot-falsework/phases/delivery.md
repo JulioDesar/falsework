@@ -35,4 +35,3 @@ Update `docs/glossary.md` and `docs/architecture.md` in the same slice when the 
 - Every item in `.falsework/checklists/delivery.md` is ticked.
 - No slice is left open.
 - The `lint`, `typecheck`, `test` and `build` commands pass.
-- The human answered the Delivery gate.
