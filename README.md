@@ -149,9 +149,11 @@ Presets add the stack's own tooling on top. The TypeScript preset adds ESLint (S
 
 ## Quick start
 
+Requires Node.js 22.12 or later.
+
 ```bash
 mkdir my-app && cd my-app && git init
-npx @falsework/cli init
+npx @falsework/cli@latest init
 ```
 
 Then open your agent in the folder and say:
@@ -161,8 +163,20 @@ Then open your agent in the folder and say:
 Check progress at any time:
 
 ```bash
-npx @falsework/cli status
+npx @falsework/cli@latest status
 ```
+
+## Updating a project
+
+A project pins the Falsework version in its hooks, MCP configs and CI, so it never changes under you. To move a project to the newest version:
+
+```bash
+npx @falsework/cli@latest sync
+```
+
+`sync` rewrites the pinned version, refreshes the Falsework section of `AGENTS.md` and the phase guides, and leaves your own content alone. Restart your AI tool afterwards so it starts the new MCP server.
+
+Testers who want unreleased changes can use the `next` tag: `npx @falsework/cli@next sync`.
 
 ## Commands
 

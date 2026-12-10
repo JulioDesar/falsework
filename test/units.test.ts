@@ -5,7 +5,8 @@ import { stripFalseworkBlock } from "../src/commands/eject.js";
 import { normalizeManifest } from "../src/core/manifest.js";
 import { isPast, nextStage, phasesFor } from "../src/core/phases.js";
 import { render, targetPath } from "../src/core/templates.js";
-import { buildChanged } from "../src/core/version.js";
+import { buildChanged, escapeRegExp, PACKAGE_NAME } from "../src/core/version.js";
+import { mcpLaunch } from "../src/core/mcp-config.js";
 import { packageManager, renderCiWorkflow } from "../src/presets/package-manager.js";
 
 describe("phases", () => {
@@ -100,5 +101,26 @@ describe("stale MCP server detection", () => {
     expect(buildChanged(started, { version: "0.4.2", builtAt: 100 })).toBe(false);
     expect(buildChanged(started, { version: "0.4.2", builtAt: 200 })).toBe(true);
     expect(buildChanged(started, { version: "0.4.3", builtAt: 100 })).toBe(true);
+  });
+});
+
+describe("publishing", () => {
+  const published = "/home/u/.npm/_npx/abc/node_modules/@falsework/cli/dist/cli.js";
+
+  it("reads the package name from package.json", () => {
+    expect(PACKAGE_NAME).toBe("@falsework/cli");
+    expect(new RegExp(escapeRegExp(PACKAGE_NAME)).test("npx @falsework/cli@1.0.0")).toBe(true);
+  });
+
+  it("wraps npx with cmd on Windows", () => {
+    expect(mcpLaunch(published, "win32")).toEqual({
+      command: "cmd",
+      args: ["/c", "npx", "--yes", expect.stringMatching(/^@falsework\/cli@/), "mcp"],
+    });
+    expect(mcpLaunch(published, "linux").command).toBe("npx");
+    expect(mcpLaunch("C:/dev/falsework/dist/cli.js", "win32")).toEqual({
+      command: "node",
+      args: ["C:/dev/falsework/dist/cli.js", "mcp"],
+    });
   });
 });

@@ -15,7 +15,7 @@ import {
 import { loadManifest } from "../core/manifest.js";
 import { copyTemplate } from "../core/templates.js";
 import { heading, print, style } from "../core/ui.js";
-import { VERSION } from "../core/version.js";
+import { PACKAGE_NAME, VERSION } from "../core/version.js";
 import { writeGeneratedFiles } from "./sync.js";
 
 export interface InitOptions {
@@ -83,6 +83,7 @@ export async function init(options: InitOptions, prompter: Prompter, now = new D
     date: now.toISOString().slice(0, 10),
     cli: CLI,
     version: VERSION,
+    package: PACKAGE_NAME,
   });
   const state = createState(answers.profile, answers.agents, adopted, now);
   await saveState(root, state);

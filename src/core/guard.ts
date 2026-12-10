@@ -2,6 +2,7 @@ import { isAbsolute, relative, resolve } from "node:path";
 import type { ProjectContext } from "./context.js";
 import { toPosix } from "./fs.js";
 import { isPast } from "./phases.js";
+import { escapeRegExp, PACKAGE_NAME } from "./version.js";
 
 const HUMAN_ONLY =
   "This step belongs to the human. Use the Falsework MCP tool with the same name (it shows the human a form to answer or confirm), or ask the human to run it in a terminal.";
@@ -61,6 +62,8 @@ const SHELL_PROTECTED = [
 const SHELL_WRITE =
   /((?<![0-9&])>|\btee\b|\bsed\s+-[a-z]*i|\bperl\s+-[a-z]*i|\brm\b|\bmv\b|\bcp\b|\btruncate\b|\bchmod\b|\bln\b|\bgit\s+(checkout|restore|rm)\b|writeFile|Set-Content|Out-File|Remove-Item|Move-Item|Copy-Item)/;
 
+const FALSEWORK_CLI = `(${escapeRegExp(PACKAGE_NAME)}(@\\S+)?|\\bfalsework|cli\\.js"?)`;
+
 const COMMAND_RULES: { pattern: RegExp; reason: string }[] = [
   {
     pattern: /\bgit\b.*\s--no-verify\b/,
@@ -72,8 +75,8 @@ const COMMAND_RULES: { pattern: RegExp; reason: string }[] = [
   },
   { pattern: /core\.hooksPath/, reason: "The hooks path is managed by Falsework. Do not change it." },
   { pattern: /disableAllHooks/, reason: "Disabling agent hooks is not allowed." },
-  { pattern: /(@falsework\/cli(@\S+)?|\bfalsework|cli\.js"?)\s+(advance|eject)\b/, reason: HUMAN_ONLY },
-  { pattern: /(@falsework\/cli(@\S+)?|\bfalsework|cli\.js"?)\s+slice\s+finish\b.*--merge\b/, reason: HUMAN_ONLY },
+  { pattern: new RegExp(`${FALSEWORK_CLI}\\s+(advance|eject)\\b`), reason: HUMAN_ONLY },
+  { pattern: new RegExp(`${FALSEWORK_CLI}\\s+slice\\s+finish\\b.*--merge\\b`), reason: HUMAN_ONLY },
 ];
 
 function relativeToRoot(context: ProjectContext, path: string): string | null {

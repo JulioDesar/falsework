@@ -49,6 +49,10 @@ describe("project lifecycle", () => {
     await init({ directory: root, name: "invoice-service", yes: true }, scriptedPrompter([]));
     expect(existsSync(join(root, "AGENTS.md"))).toBe(true);
     expect(existsSync(join(root, "CLAUDE.md"))).toBe(true);
+    expect(await readFile(join(root, "AGENTS.md"), "utf8")).toContain("https://www.npmjs.com/package/@falsework/cli");
+    expect(await readFile(join(root, ".github", "workflows", "falsework.yml"), "utf8")).toMatch(
+      /npx --yes @falsework\/cli@[\d.]+ check/,
+    );
     expect(existsSync(join(root, ".githooks", "commit-msg"))).toBe(true);
     for (const file of [".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json", ".agents/mcp_config.json"]) {
       expect(await readFile(join(root, file), "utf8")).toContain('"falsework"');

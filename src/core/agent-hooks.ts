@@ -3,12 +3,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readTextIfExists, writeText } from "./fs.js";
 import type { AgentTarget } from "./state.js";
-import { VERSION } from "./version.js";
+import { escapeRegExp, PACKAGE_NAME, PACKAGE_SPEC } from "./version.js";
 
 export const CLAUDE_SETTINGS = ".claude/settings.json";
 
-const MARKER = "@falsework/cli";
-const FALSEWORK_COMMAND = /(@falsework\/cli|falsework\S*\/cli\.js")\s+hook\s/;
+const FALSEWORK_COMMAND = new RegExp(`(${escapeRegExp(PACKAGE_NAME)}(@\\S+)?|falsework\\S*/cli\\.js")\\s+hook\\s`);
 export const CLI_ENTRY = fileURLToPath(new URL("../cli.js", import.meta.url)).replace(/\\/g, "/");
 
 interface HookHandler {
@@ -29,7 +28,7 @@ export function isPublishedInstall(entry = CLI_ENTRY): boolean {
 }
 
 export function hookCommand(event: string, entry = CLI_ENTRY): string {
-  return isPublishedInstall(entry) ? `npx --yes ${MARKER}@${VERSION} hook ${event}` : `node "${entry}" hook ${event}`;
+  return isPublishedInstall(entry) ? `npx --yes ${PACKAGE_SPEC} hook ${event}` : `node "${entry}" hook ${event}`;
 }
 
 export function falseworkHooks(): HookMap {

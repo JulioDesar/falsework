@@ -15,4 +15,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npx --yes @falsework/cli@{{version}} check
+      - run: npx --yes {{package}}@{{version}} check

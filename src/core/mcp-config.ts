@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { CLI_ENTRY, isPublishedInstall } from "./agent-hooks.js";
 import { readTextIfExists, writeText } from "./fs.js";
 import type { AgentTarget } from "./state.js";
-import { VERSION } from "./version.js";
+import { PACKAGE_SPEC } from "./version.js";
 
 const SERVER_NAME = "falsework";
 
@@ -26,10 +26,12 @@ interface Launch {
   args: string[];
 }
 
-export function mcpLaunch(entry = CLI_ENTRY): Launch {
-  return isPublishedInstall(entry)
-    ? { command: "npx", args: ["--yes", `@falsework/cli@${VERSION}`, "mcp"] }
-    : { command: "node", args: [entry, "mcp"] };
+export function mcpLaunch(entry = CLI_ENTRY, platform: NodeJS.Platform = process.platform): Launch {
+  if (!isPublishedInstall(entry)) {
+    return { command: "node", args: [entry, "mcp"] };
+  }
+  const npx = ["--yes", PACKAGE_SPEC, "mcp"];
+  return platform === "win32" ? { command: "cmd", args: ["/c", "npx", ...npx] } : { command: "npx", args: npx };
 }
 
 type Json = Record<string, unknown>;

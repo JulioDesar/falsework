@@ -59,7 +59,7 @@ Never report a task as done while a check fails. Report the failure instead.
 
 ## Falsework (temporary)
 
-This project is being built in phases under [Falsework](https://www.npmjs.com/package/@falsework/cli). This section is removed on eject.
+This project is being built in phases under [Falsework](https://www.npmjs.com/package/{{package}}). This section is removed on eject.
 
 - Falsework is available to you as MCP tools (server `falsework`). On every call, pass `project` with the absolute path of this repository's root (the folder that contains `.falsework`). If the tools are not available, use the same commands through `{{cli}}`.
 - At session start, call `status` and read `.falsework/phases/<current-phase>.md`.

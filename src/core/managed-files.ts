@@ -4,7 +4,7 @@ import { CLI } from "./context.js";
 import { exists, readTextIfExists, writeText } from "./fs.js";
 import { FALSEWORK_DIR } from "./state.js";
 import { renderTemplateFile, targetPath, templateFiles } from "./templates.js";
-import { VERSION } from "./version.js";
+import { PACKAGE_NAME, VERSION } from "./version.js";
 
 const BLOCK = /<!-- falsework:begin -->[\s\S]*?<!-- falsework:end -->/;
 const MANAGED_DIRECTORIES = ["dot-falsework/phases"];
@@ -20,7 +20,9 @@ async function writeIfChanged(path: string, content: string): Promise<boolean> {
 async function refreshAgentsBlock(root: string): Promise<boolean> {
   const path = join(root, "AGENTS.md");
   const current = await readTextIfExists(path);
-  const block = BLOCK.exec(await renderTemplateFile("core", "AGENTS.md", { cli: CLI, version: VERSION }))?.[0];
+  const block = BLOCK.exec(
+    await renderTemplateFile("core", "AGENTS.md", { cli: CLI, version: VERSION, package: PACKAGE_NAME }),
+  )?.[0];
   if (current === null || block === undefined || !BLOCK.test(current)) {
     return false;
   }
@@ -55,7 +57,11 @@ export async function refreshManagedFiles(root: string): Promise<string[]> {
   }
   for (const directory of MANAGED_DIRECTORIES) {
     for (const file of await templateFiles("core", directory)) {
-      const content = await renderTemplateFile("core", `${directory}/${file}`, { cli: CLI, version: VERSION });
+      const content = await renderTemplateFile("core", `${directory}/${file}`, {
+        cli: CLI,
+        version: VERSION,
+        package: PACKAGE_NAME,
+      });
       const target = targetPath(`${directory}/${file}`);
       if (await writeIfChanged(join(root, target), content)) {
         written.push(target);

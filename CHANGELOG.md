@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1
+
+- Ready to publish: the package name is read from `package.json` everywhere (commands, hooks, MCP configs, CI template, guard), so renaming the package is a one-line change.
+- On Windows, MCP configs for a published install run `cmd /c npx`, since `npx` is a `.cmd` file there.
+- Release workflow on version tags with npm trusted publishing, prereleases on the `next` tag, and `RELEASING.md`.
+- README: install with `@latest`, and update a project with `sync`.
+
 ## 0.6.0
 
 - Removed comprehension gates. They interrupted the work to re-ask what had just been decided, and could block progress on a rejected answer. The `gate` command and MCP tool, the gate exit criteria and the eject graduation gate are gone.
