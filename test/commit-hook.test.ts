@@ -1,12 +1,35 @@
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { renderCommitHook } from "../src/core/commit-hook.js";
 import { normalizeManifest } from "../src/core/manifest.js";
 
 let directory: string;
+
+function findShell(): string | null {
+  if (spawnSync("sh", ["-c", "exit 0"]).status === 0) {
+    return "sh";
+  }
+  const gitExecPath = spawnSync("git", ["--exec-path"], { encoding: "utf8" }).stdout?.trim();
+  if (!gitExecPath) {
+    return null;
+  }
+  const gitRoot = resolve(gitExecPath, "..", "..", "..");
+  return (
+    [join(gitRoot, "bin", "sh.exe"), join(gitRoot, "usr", "bin", "sh.exe")].find((candidate) =>
+      existsSync(candidate),
+    ) ?? null
+  );
+}
+
+const SHELL = findShell();
+
+function posix(path: string): string {
+  return path.replace(/\\/g, "/");
+}
 
 async function runHook(message: string, conventions: Record<string, unknown> = {}): Promise<number> {
   const { manifest } = normalizeManifest({ name: "app", conventions });
@@ -14,7 +37,7 @@ async function runHook(message: string, conventions: Record<string, unknown> = {
   const messageFile = join(directory, "message");
   await writeFile(hook, renderCommitHook(manifest));
   await writeFile(messageFile, message);
-  return spawnSync("sh", [hook, messageFile], { encoding: "utf8" }).status ?? -1;
+  return spawnSync(SHELL ?? "sh", [posix(hook), posix(messageFile)], { encoding: "utf8" }).status ?? -1;
 }
 
 beforeAll(async () => {
@@ -25,7 +48,7 @@ afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-describe("commit-msg hook", () => {
+describe.skipIf(SHELL === null)("commit-msg hook", () => {
   it.each([
     "feat: add invoice export",
     "fix(auth): reject expired refresh tokens",
