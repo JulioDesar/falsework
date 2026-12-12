@@ -62,7 +62,7 @@ describe("hook events", () => {
   });
 
   it("installs the hooks in .claude/settings.json", async () => {
-    expect(await agentHooksInstalled(root)).toBe(true);
+    expect(await agentHooksInstalled(root, "closed")).toBe(true);
     const settings = await readFile(join(root, ".claude", "settings.json"), "utf8");
     expect(settings).toContain("hook pre-tool-use");
   });
@@ -132,6 +132,6 @@ describe("hook events", () => {
 
   it("fails the agent-files rule when hooks are removed", async () => {
     await writeFile(join(root, ".claude", "settings.json"), "{}\n");
-    expect(await agentHooksInstalled(root)).toBe(false);
+    expect(await agentHooksInstalled(root, "closed")).toBe(false);
   });
 });

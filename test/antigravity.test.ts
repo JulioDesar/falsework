@@ -50,7 +50,7 @@ describe("Antigravity", () => {
       .systemMessage ?? null;
 
   it("installs its hooks next to the user's own", async () => {
-    expect(await antigravityHooksInstalled(root)).toBe(true);
+    expect(await antigravityHooksInstalled(root, "closed")).toBe(true);
     const merged = JSON.parse(withFalseworkHooks(JSON.stringify({ "my-linter": { PostToolUse: [] } })));
     expect(Object.keys(merged)).toEqual(["my-linter", "falsework"]);
     expect(merged.falsework.PreInvocation[0].command).toContain("hook antigravity pre-invocation");
@@ -59,7 +59,7 @@ describe("Antigravity", () => {
     expect(merged.falsework.PreToolUse[0].matcher).toBe("*");
     expect(merged.falsework.PreToolUse[0].hooks[0].command).toContain("hook antigravity pre-tool-use");
     expect(await removeAntigravityHooks(root)).toBe(true);
-    expect(await antigravityHooksInstalled(root)).toBe(false);
+    expect(await antigravityHooksInstalled(root, "closed")).toBe(false);
   });
 
   it("briefs the agent at session start and records that the hook ran", async () => {
@@ -73,7 +73,7 @@ describe("Antigravity", () => {
     const config = JSON.parse(await readFile(path, "utf8"));
     config.falsework.PreInvocation = [{ matcher: "*", hooks: [config.falsework.PreInvocation[0]] }];
     await writeFile(path, JSON.stringify(config));
-    expect(await antigravityHooksInstalled(root)).toBe(false);
+    expect(await antigravityHooksInstalled(root, "closed")).toBe(false);
   });
 
   it("keeps Falsework's local files out of git", async () => {

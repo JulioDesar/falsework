@@ -73,5 +73,6 @@ This project is being built in phases under [Falsework](https://www.npmjs.com/pa
 - Never edit `.falsework/state.json`, `.falsework/.pending.json`, the phase guides, or the hook and MCP configuration files.
 - Checklists in `.falsework/checklists/` are ticked only when the item is verifiably true. Mark an item `- [~] n/a: <reason>` only with the human's agreement.
 - Agent hooks enforce these rules: protected edits and human-only commands are blocked, and you cannot finish a task while `check` fails. If a hook blocks you, follow its message; never try to work around it.
+- If a hook cannot run its checks, ask the human to run `falsework check`. After changing `hooks.failureMode` in `project.yaml`, run `falsework sync`.
 - During Delivery, work happens in slices: one git worktree and branch per slice (`slice/<name>`), with a spec in `docs/slices/<name>.md`. Stay inside your slice. Only the human merges, through `slice_merge`.
 <!-- falsework:end -->

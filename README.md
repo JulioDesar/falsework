@@ -89,7 +89,23 @@ Rules in CI catch problems after the fact. Agent hooks stop them while the agent
 | Before a command   | Blocks `--no-verify`, `git commit -n`, changing `core.hooksPath`, `disableAllHooks`, shell writes to protected files, and human-only commands         |
 | Before finishing   | Refuses to let the agent stop while `falsework check` fails, and tells it what to fix                                                                 |
 
-Blocked actions come back to the agent with the reason, so it corrects course instead of failing silently. Hooks fail open on internal errors, so a Falsework bug never freezes your agent. They are removed on eject.
+Falsework tells the agent why it blocked an action. Both failure modes enforce the same rules when checks run successfully. `eject` removes the agent hooks.
+
+### When a hook cannot run its checks
+
+Set the policy in `project.yaml` and run `falsework sync` after changing it.
+
+```yaml
+hooks:
+  failureMode: closed
+```
+
+- **`closed` (fail closed)** is the default in new project templates. If Falsework cannot read the project, parse hook input or complete a check, it blocks the tool call or asks the agent to continue once. A repeated stop can finish to avoid a loop.
+- **`open` (fail open)** lets the action proceed and writes a warning to stderr. Existing projects without a `hooks` section keep this behavior.
+
+The policy applies to `PreToolUse` and `Stop` in both Claude Code and Antigravity hook formats. Session briefings and chat replies always fail open. If a check fails to run, run `falsework check` in a terminal to diagnose the project.
+
+`sync` writes `--fail-closed` into the blocking hook commands so the policy survives a broken `project.yaml`. `falsework check` flags outdated commands. The policy only applies once the Falsework process starts. The AI tool controls launch failures and timeouts.
 
 ## Slices: one git worktree per piece of work
 
@@ -115,7 +131,7 @@ npx @falsework/cli slice finish pdf-export --merge   # human: merge, remove work
 | `early-source` | Source code written before the Foundation phase                                              |
 | `dependencies` | A dependency in `package.json`, `requirements.txt` or `go.mod` not listed in an accepted ADR |
 | `env`          | `.env` not ignored, or committed to git                                                      |
-| `agent-files`  | Agent instruction files missing or not pointing to `AGENTS.md`                               |
+| `agent-files`  | Missing agent instructions or MCP entries, missing hooks or a stale hook failure mode        |
 | `comments`     | Commented-out code, `TODO` without an issue reference, comment density above the limit       |
 | `english`      | Non-ASCII identifiers or file names (strings and comments are fine)                          |
 

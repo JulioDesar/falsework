@@ -9,6 +9,8 @@ import { advance } from "../src/commands/advance.js";
 import { eject } from "../src/commands/eject.js";
 import { init } from "../src/commands/init.js";
 import { sync } from "../src/commands/sync.js";
+import { agentHooksInstalled } from "../src/core/agent-hooks.js";
+import { antigravityHooksInstalled } from "../src/core/antigravity-hooks.js";
 import { applyTypescriptPreset } from "../src/presets/typescript.js";
 import { loadContext } from "../src/core/context.js";
 import type { Prompter } from "../src/core/prompt.js";
@@ -118,6 +120,33 @@ describe("project lifecycle", () => {
     const agents = await readFile(join(root, "AGENTS.md"), "utf8");
     expect(agents).not.toContain("falsework:begin");
     expect(agents).toContain("## Code standards");
+  });
+
+  it("syncs the failure mode for both agents and detects stale hooks", async () => {
+    await init({ directory: root, name: "policy", yes: true }, scriptedPrompter([]));
+    const path = join(root, "project.yaml");
+    const original = await readFile(path, "utf8");
+    expect(original).toContain("failureMode: closed");
+    for (const file of [".claude/settings.json", ".agents/hooks.json"]) {
+      const config = await readFile(join(root, file), "utf8");
+      expect(config).toContain("pre-tool-use --fail-closed");
+      expect(config).toContain("stop --fail-closed");
+      expect(config.match(/--fail-closed/g)).toHaveLength(2);
+    }
+    await writeFile(path, original.replace("failureMode: closed", "failureMode: open"));
+    expect(await failing(root)).toContain("agent-files");
+    await sync(root, undefined);
+    expect(await agentHooksInstalled(root, "open")).toBe(true);
+    expect(await antigravityHooksInstalled(root, "open")).toBe(true);
+    expect(await failing(root)).toEqual([]);
+
+    await writeFile(path, original.replace("failureMode: closed", "failureMode: typo"));
+    await expect(sync(root, undefined)).rejects.toThrow(/hooks.failureMode/);
+    expect(await agentHooksInstalled(root, "open")).toBe(true);
+    await writeFile(path, "name: legacy\n");
+    await sync(root, undefined);
+    expect((await loadContext(root)).manifest.hooks.failureMode).toBe("open");
+    expect(await failing(root)).toEqual([]);
   });
 
   it("refreshes Falsework-owned files on sync without touching the rest", async () => {

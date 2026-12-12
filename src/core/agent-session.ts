@@ -6,14 +6,14 @@ import { exists } from "./fs.js";
 import { currentBranch } from "./git.js";
 import { guardCommand, guardPath } from "./guard.js";
 import { PHASE_DEFINITIONS } from "./phases.js";
-import { STATE_FILE } from "./state.js";
+import { FALSEWORK_DIR, STATE_FILE } from "./state.js";
 
 const SLICE_PREFIX = "slice/";
 
-export function findProjectRoot(start: string): string | null {
+export function findProjectRoot(start: string, marker = STATE_FILE): string | null {
   let directory = resolve(start);
   for (;;) {
-    if (exists(join(directory, STATE_FILE))) {
+    if (exists(join(directory, marker))) {
       return directory;
     }
     const parent = dirname(directory);
@@ -27,7 +27,7 @@ export function findProjectRoot(start: string): string | null {
 export function firstProjectRoot(candidates: unknown[]): string | null {
   for (const candidate of candidates) {
     if (typeof candidate === "string" && candidate.trim() !== "") {
-      const root = findProjectRoot(candidate);
+      const root = findProjectRoot(candidate, FALSEWORK_DIR);
       if (root !== null) {
         return root;
       }

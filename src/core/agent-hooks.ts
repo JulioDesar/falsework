@@ -2,6 +2,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readTextIfExists, writeText } from "./fs.js";
+import type { HookFailureMode } from "./manifest.js";
 import type { AgentTarget } from "./state.js";
 import { escapeRegExp, PACKAGE_NAME, PACKAGE_SPEC } from "./version.js";
 
@@ -31,17 +32,37 @@ export function hookCommand(event: string, entry = CLI_ENTRY): string {
   return isPublishedInstall(entry) ? `npx --yes ${PACKAGE_SPEC} hook ${event}` : `node "${entry}" hook ${event}`;
 }
 
-export function falseworkHooks(): HookMap {
+export function canBlock(event: string): boolean {
+  return event === "pre-tool-use" || event === "stop";
+}
+
+export function hookArguments(event: string, mode: HookFailureMode): string {
+  return mode === "closed" && canBlock(event) ? `${event} --fail-closed` : event;
+}
+
+const EVENTS = {
+  SessionStart: "session-start",
+  PreToolUse: "pre-tool-use",
+  UserPromptSubmit: "user-prompt-submit",
+  Stop: "stop",
+};
+
+export function falseworkHooks(mode: HookFailureMode = "open"): HookMap {
+  const handler = (event: string, timeout = 60): HookHandler => ({
+    type: "command",
+    command: hookCommand(hookArguments(event, mode)),
+    timeout,
+  });
   return {
-    SessionStart: [{ hooks: [{ type: "command", command: hookCommand("session-start"), timeout: 60 }] }],
+    SessionStart: [{ hooks: [handler(EVENTS.SessionStart)] }],
     PreToolUse: [
       {
         matcher: "Bash|Write|Edit|MultiEdit|NotebookEdit",
-        hooks: [{ type: "command", command: hookCommand("pre-tool-use"), timeout: 60 }],
+        hooks: [handler(EVENTS.PreToolUse)],
       },
     ],
-    UserPromptSubmit: [{ hooks: [{ type: "command", command: hookCommand("user-prompt-submit"), timeout: 60 }] }],
-    Stop: [{ hooks: [{ type: "command", command: hookCommand("stop"), timeout: 120 }] }],
+    UserPromptSubmit: [{ hooks: [handler(EVENTS.UserPromptSubmit)] }],
+    Stop: [{ hooks: [handler(EVENTS.Stop, 120)] }],
   };
 }
 
@@ -76,10 +97,10 @@ function currentHooks(settings: Record<string, unknown>): HookMap {
   return typeof hooks === "object" && hooks !== null ? (hooks as HookMap) : {};
 }
 
-export function mergeSettings(text: string | null): string {
+export function mergeSettings(text: string | null, mode: HookFailureMode = "open"): string {
   const settings = parseSettings(text);
   const hooks = withoutFalsework(currentHooks(settings));
-  for (const [event, groups] of Object.entries(falseworkHooks())) {
+  for (const [event, groups] of Object.entries(falseworkHooks(mode))) {
     hooks[event] = [...(hooks[event] ?? []), ...groups];
   }
   return `${JSON.stringify({ ...settings, hooks }, null, 2)}\n`;
@@ -93,10 +114,10 @@ export function removeFromSettings(text: string | null): string | null {
   return Object.keys(result).length === 0 ? null : `${JSON.stringify(result, null, 2)}\n`;
 }
 
-export async function writeAgentHooks(root: string): Promise<boolean> {
+export async function writeAgentHooks(root: string, mode: HookFailureMode): Promise<boolean> {
   const path = join(root, CLAUDE_SETTINGS);
   const current = await readTextIfExists(path);
-  const next = mergeSettings(current);
+  const next = mergeSettings(current, mode);
   if (current === next) {
     return false;
   }
@@ -123,13 +144,16 @@ export async function removeAgentHooks(root: string): Promise<boolean> {
   return true;
 }
 
-export async function agentHooksInstalled(root: string): Promise<boolean> {
+export async function agentHooksInstalled(root: string, mode: HookFailureMode): Promise<boolean> {
   const current = await readTextIfExists(join(root, CLAUDE_SETTINGS));
   if (current === null) {
     return false;
   }
   const hooks = currentHooks(parseSettings(current));
-  return ["SessionStart", "PreToolUse", "UserPromptSubmit", "Stop"].every((event) =>
-    (hooks[event] ?? []).some((group) => isFalseworkGroup(group)),
-  );
+  return Object.entries(EVENTS).every(([event, name]) => {
+    const suffix = ` hook ${hookArguments(name, mode)}`;
+    return (hooks[event] ?? []).some((group) =>
+      group.hooks.some(({ command }) => FALSEWORK_COMMAND.test(command) && command.endsWith(suffix)),
+    );
+  });
 }

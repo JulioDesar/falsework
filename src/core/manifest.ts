@@ -7,6 +7,8 @@ export const MANIFEST_FILE = "project.yaml";
 export const UNDECIDED = "TBD";
 export const NOT_APPLICABLE = "n/a";
 
+export type HookFailureMode = "open" | "closed";
+
 export interface LayerRule {
   from: string;
   to: string;
@@ -15,6 +17,7 @@ export interface LayerRule {
 export interface Manifest {
   name: string;
   description: string;
+  hooks: { failureMode: HookFailureMode };
   stack: Record<string, string>;
   paths: { source: string[]; tests: string[] };
   commands: Record<string, string>;
@@ -144,6 +147,17 @@ function asNumber(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
+function hookFailureMode(hooks: unknown): HookFailureMode {
+  if (hooks === undefined) {
+    return "open";
+  }
+  const mode = asRecord(hooks).failureMode;
+  if (mode !== "open" && mode !== "closed") {
+    throw new FalseworkError('project.yaml hooks.failureMode must be "open" or "closed".');
+  }
+  return mode;
+}
+
 export function normalizeManifest(raw: unknown): ManifestResult {
   const issues: string[] = [];
   const root = asRecord(raw);
@@ -159,6 +173,7 @@ export function normalizeManifest(raw: unknown): ManifestResult {
   const manifest: Manifest = {
     name: typeof root.name === "string" ? root.name : "",
     description: typeof root.description === "string" ? root.description : "",
+    hooks: { failureMode: hookFailureMode(root.hooks) },
     stack: asStringRecord(root.stack, "stack", issues),
     paths: {
       source: asStringList(paths.source, ["src"]),

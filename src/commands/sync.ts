@@ -46,10 +46,10 @@ export async function writeGeneratedFiles(
   if (commitHook.written) {
     written.push(COMMIT_HOOK);
   }
-  if (usesAgentHooks(targets) && (await writeAgentHooks(root))) {
+  if (usesAgentHooks(targets) && (await writeAgentHooks(root, manifest.hooks.failureMode))) {
     written.push(CLAUDE_SETTINGS);
   }
-  if (targets.includes("antigravity") && (await writeAntigravityHooks(root))) {
+  if (targets.includes("antigravity") && (await writeAntigravityHooks(root, manifest.hooks.failureMode))) {
     written.push(ANTIGRAVITY_HOOKS);
   }
   written.push(...(await writeMcpConfigs(root, targets)));

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Configure agent hook failures with `hooks.failureMode` in `project.yaml` and run `falsework sync`. New projects fail closed on tool and stop checks. Existing projects without the setting fail open with a warning.
+
 ## 0.6.1
 
 - Ready to publish: the package name is read from `package.json` everywhere (commands, hooks, MCP configs, CI template, guard), so renaming the package is a one-line change.

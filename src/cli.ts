@@ -46,6 +46,7 @@ Options
   -y, --yes            init: accept defaults; eject: skip the confirmation
   --json               check: machine-readable output
   --exit               check: also show the exit criteria of the current phase
+  --fail-closed        hook: block tool use or stopping if the check cannot run
   --no-run             advance, slice finish: do not run the project's commands
   --merge              slice finish: merge the slice after it passes (human only)
   --deps <list>        adr: dependencies introduced by the decision
@@ -67,6 +68,7 @@ function parse(argv: string[]) {
       yes: { type: "boolean", short: "y", default: false },
       json: { type: "boolean", default: false },
       exit: { type: "boolean", default: false },
+      "fail-closed": { type: "boolean", default: false },
       "no-run": { type: "boolean", default: false },
       deps: { type: "string" },
       force: { type: "boolean", default: false },
@@ -136,7 +138,8 @@ const COMMANDS: Record<string, Handler> = {
       merge: values.merge,
       runCommands: !values["no-run"],
     }),
-  hook: ({ values, positionals }) => hook(positionals[1], values.cwd, positionals[2]),
+  hook: ({ values, positionals }) =>
+    hook(positionals[1], values.cwd, positionals[2], values["fail-closed"] ? "closed" : "open"),
   mcp: async ({ values }) => {
     const { serveMcp } = await import("./commands/mcp.js");
     await serveMcp(values.cwd);

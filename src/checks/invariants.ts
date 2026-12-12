@@ -120,11 +120,12 @@ async function checkAgentFiles(context: ProjectContext): Promise<CheckResult> {
   for (const file of await missingMcpConfigs(context.root, context.state.agentTargets)) {
     problems.push(`${file} does not register the Falsework MCP server; run \`falsework sync\``);
   }
-  if (context.state.agentTargets.includes("antigravity") && !(await antigravityHooksInstalled(context.root))) {
-    problems.push(`${ANTIGRAVITY_HOOKS} is missing the Falsework hooks; run \`falsework sync\``);
+  const mode = context.manifest.hooks.failureMode;
+  if (context.state.agentTargets.includes("antigravity") && !(await antigravityHooksInstalled(context.root, mode))) {
+    problems.push(`${ANTIGRAVITY_HOOKS} hooks are missing or out of date. Run \`falsework sync\``);
   }
-  if (usesAgentHooks(context.state.agentTargets) && !(await agentHooksInstalled(context.root))) {
-    problems.push(`${CLAUDE_SETTINGS} is missing the Falsework agent hooks; run \`falsework sync\``);
+  if (usesAgentHooks(context.state.agentTargets) && !(await agentHooksInstalled(context.root, mode))) {
+    problems.push(`${CLAUDE_SETTINGS} hooks are missing or out of date. Run \`falsework sync\``);
   }
   return result("agent-files", "Agent instructions, hooks and MCP server are in place", problems);
 }

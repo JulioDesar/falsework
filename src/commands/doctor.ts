@@ -147,7 +147,7 @@ async function checkAntigravityHooks(context: ProjectContext): Promise<CheckResu
   return result(
     "antigravity-hooks",
     title,
-    (await antigravityHooksInstalled(context.root))
+    (await antigravityHooksInstalled(context.root, context.manifest.hooks.failureMode))
       ? []
       : ["Run `falsework sync` to install or update .agents/hooks.json."],
   );
