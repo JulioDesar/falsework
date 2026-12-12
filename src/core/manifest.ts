@@ -18,6 +18,7 @@ export interface Manifest {
   name: string;
   description: string;
   hooks: { failureMode: HookFailureMode };
+  slices: { copyEnvFiles: string[] };
   stack: Record<string, string>;
   paths: { source: string[]; tests: string[] };
   commands: Record<string, string>;
@@ -69,8 +70,12 @@ export function meaningful(value: string | undefined): value is string {
   return value !== undefined && !isUndecided(value) && !isNotApplicable(value);
 }
 
+function isRecord(value: unknown): value is RawRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function asRecord(value: unknown): RawRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as RawRecord) : {};
+  return isRecord(value) ? value : {};
 }
 
 function asStringRecord(value: unknown, field: string, issues: string[]): Record<string, string> {
@@ -158,6 +163,26 @@ function hookFailureMode(hooks: unknown): HookFailureMode {
   return mode;
 }
 
+function sliceEnvFiles(slices: unknown): string[] {
+  if (slices === undefined || (isRecord(slices) && slices.copyEnvFiles === undefined)) {
+    return [];
+  }
+  const files = asRecord(slices).copyEnvFiles;
+  if (!Array.isArray(files)) {
+    throw new FalseworkError("project.yaml slices.copyEnvFiles must be a list of file names.");
+  }
+  const names = new Set<string>();
+  for (const file of files) {
+    if (typeof file !== "string" || !/^\.env(?:\.[A-Za-z0-9_-]+)*$/.test(file) || file === ".env.example") {
+      throw new FalseworkError(
+        "project.yaml slices.copyEnvFiles requires exact .env or .env.<suffix> names. Exclude .env.example.",
+      );
+    }
+    names.add(file);
+  }
+  return [...names];
+}
+
 export function normalizeManifest(raw: unknown): ManifestResult {
   const issues: string[] = [];
   const root = asRecord(raw);
@@ -174,6 +199,7 @@ export function normalizeManifest(raw: unknown): ManifestResult {
     name: typeof root.name === "string" ? root.name : "",
     description: typeof root.description === "string" ? root.description : "",
     hooks: { failureMode: hookFailureMode(root.hooks) },
+    slices: { copyEnvFiles: sliceEnvFiles(root.slices) },
     stack: asStringRecord(root.stack, "stack", issues),
     paths: {
       source: asStringList(paths.source, ["src"]),

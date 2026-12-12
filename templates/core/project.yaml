@@ -6,8 +6,10 @@ name: {{nameYaml}}
 description: {{descriptionYaml}}
 
 hooks:
-  # Use open to allow actions when checks cannot run. Run falsework sync after changing this.
   failureMode: closed
+
+slices:
+  copyEnvFiles: []
 
 stack:
   language: TBD

@@ -63,6 +63,8 @@ describe("project lifecycle", () => {
 
     const manifestFile = join(root, "project.yaml");
     const original = await readFile(manifestFile, "utf8");
+    expect(original).toContain("copyEnvFiles: []");
+    expect(await readFile(join(root, ".falsework", "phases", "delivery.md"), "utf8")).toContain("slices.copyEnvFiles");
     await writeFile(manifestFile, original.replace("scopes: []", "scopes: [api]"));
     expect(await failing(root)).toContain("commit-hook");
     await writeFile(manifestFile, original);

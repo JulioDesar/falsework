@@ -1,4 +1,4 @@
-import { copyFile, readdir } from "node:fs/promises";
+import { constants, open, readdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { commandsPass, documentComplete } from "../checks/exit-criteria.js";
 import { runInvariants } from "../checks/invariants.js";
@@ -85,10 +85,38 @@ function requireName(name: string | undefined): string {
   return slug;
 }
 
-async function copyLocalEnvironment(from: string, to: string): Promise<string[]> {
-  const files = (await readdir(from)).filter((file) => /^\.env(\..+)?$/.test(file) && file !== ".env.example");
-  await Promise.all(files.map((file) => copyFile(join(from, file), join(to, file))));
-  return files;
+async function copyEnvFile(from: string, to: string, name: string): Promise<void> {
+  if (![from, to].every((root) => git(root, ["check-ignore", "-q", "--", name]).ok)) {
+    print(style.yellow(`  Skipped ${name}. Git must ignore it in both worktrees.`));
+    return;
+  }
+  const source = await open(join(from, name), constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    await writeFile(join(to, name), await source.readFile(), { flag: "wx", mode: 0o600 });
+  } finally {
+    await source.close();
+  }
+  print(`  Copied local config: ${name}`);
+}
+
+async function copyLocalEnvironment(context: ProjectContext, to: string): Promise<void> {
+  const names = context.manifest.slices.copyEnvFiles;
+  if (names.length === 0) {
+    return;
+  }
+  const entries = await readdir(context.root, { withFileTypes: true });
+  const files = new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name));
+  for (const name of names) {
+    if (!files.has(name)) {
+      print(style.yellow(`  Skipped ${name}. Expected a regular file in the project root.`));
+      continue;
+    }
+    try {
+      await copyEnvFile(context.root, to, name);
+    } catch {
+      print(style.yellow(`  Could not copy ${name}. Check file permissions and existing files in the worktree.`));
+    }
+  }
 }
 
 async function start(context: ProjectContext, rawName: string | undefined): Promise<number> {
@@ -109,15 +137,12 @@ async function start(context: ProjectContext, rawName: string | undefined): Prom
     print(style.yellow("Uncommitted changes in the main worktree stay here; the slice starts from the last commit."));
   }
   gitOrThrow(context.root, ["worktree", "add", "-b", branch, path]);
-  const copied = await copyLocalEnvironment(context.root, path);
   await writeText(join(path, specFile(name)), renderSpec(name, new Date().toISOString().slice(0, 10)));
 
   heading(`Slice ${name} ready`);
   print(`  Worktree: ${style.cyan(path)}`);
   print(`  Branch:   ${branch}`);
-  if (copied.length > 0) {
-    print(`  Copied local config: ${copied.join(", ")}`);
-  }
+  await copyLocalEnvironment(context, path);
   heading("Next");
   const install = context.manifest.commands.install;
   print(

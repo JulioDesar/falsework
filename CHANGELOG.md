@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `slice start` now skips local environment files by default, including in existing projects. List Git-ignored development files under `slices.copyEnvFiles` in `project.yaml` to copy them into new worktrees.
 - Configure agent hook failures with `hooks.failureMode` in `project.yaml` and run `falsework sync`. New projects fail closed on tool and stop checks. Existing projects without the setting fail open with a warning.
 
 ## 0.6.1

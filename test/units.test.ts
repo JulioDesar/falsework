@@ -58,6 +58,30 @@ describe("checklists", () => {
 });
 
 describe("manifest", () => {
+  it("requires explicit environment file names and removes duplicates", () => {
+    expect(normalizeManifest({ name: "legacy" }).manifest.slices.copyEnvFiles).toEqual([]);
+    const slices = { copyEnvFiles: [".env", ".env.test.local", ".env"] };
+    expect(normalizeManifest({ name: "app", slices }).manifest.slices.copyEnvFiles).toEqual([
+      ".env",
+      ".env.test.local",
+    ]);
+  });
+
+  it.for([
+    ".env",
+    null,
+    [42],
+    [".env", ".env.*"],
+    [".env.example"],
+    ["../.env"],
+    [".env.local/other"],
+    [".env.local\\other"],
+    [".env.local:stream"],
+    ["credentials.json"],
+  ])("rejects invalid slice file lists %j", (copyEnvFiles) => {
+    expect(() => normalizeManifest({ name: "app", slices: { copyEnvFiles } })).toThrow(/slices.copyEnvFiles/);
+  });
+
   it("normalizes paths and reports invalid layer rules", () => {
     const { manifest, issues } = normalizeManifest({
       name: "app",

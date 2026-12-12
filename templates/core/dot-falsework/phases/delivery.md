@@ -7,6 +7,7 @@
 Each slice (one use case, or part of one) lives in its own **git worktree**: a separate folder on its own branch, so the main folder stays untouched until the human reviews and merges.
 
 - Start a slice with the `slice_start` tool when the human agrees on what it covers. It creates `../<project>-slices/<name>/` on branch `slice/<name>`, with a spec in `docs/slices/<name>.md`.
+- Use `slices.copyEnvFiles` in `project.yaml` to select local development files. List only regular files that Git ignores in both worktrees. Leave the list empty to skip copying.
 - One agent session per slice, opened in that folder. Several slices can run in parallel if they touch different files.
 - `slice_list` shows the open slices. Each slice gets its own agent session, opened in its folder.
 

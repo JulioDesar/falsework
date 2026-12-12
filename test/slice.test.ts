@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +9,7 @@ import { init } from "../src/commands/init.js";
 import { slice, slicePath, specFile } from "../src/commands/slice.js";
 import { loadContext } from "../src/core/context.js";
 import { saveState } from "../src/core/state.js";
+import { captureOutput } from "../src/core/ui.js";
 
 const prompter = { interactive: false, ask: async () => "", close: () => undefined };
 
@@ -51,6 +52,12 @@ describe("slices", () => {
     run(root, "commit", "-q", "-am", `chore: enter ${stage}`);
   }
 
+  async function setEnvFiles(files: string[]): Promise<void> {
+    const path = join(root, "project.yaml");
+    const text = await readFile(path, "utf8");
+    await writeFile(path, text.replace("copyEnvFiles: []", `copyEnvFiles: ${JSON.stringify(files)}`));
+  }
+
   const options = (action: string, name?: string, merge = false) => ({
     directory: root,
     action,
@@ -69,7 +76,7 @@ describe("slices", () => {
 
     const worktree = slicePath(root, "pdf-export");
     expect(run(worktree, "branch", "--show-current")).toBe("slice/pdf-export");
-    expect(await readFile(join(worktree, ".env"), "utf8")).toBe("API_KEY=local\n");
+    expect(existsSync(join(worktree, ".env"))).toBe(false);
     expect(existsSync(join(worktree, specFile("pdf-export")))).toBe(true);
 
     const pending = await exitCriteria(await loadContext(root), "delivery", { runCommands: false });
@@ -94,6 +101,61 @@ describe("slices", () => {
     expect(existsSync(worktree)).toBe(false);
     expect(run(root, "branch", "--list", "slice/*")).toBe("");
     expect(run(root, "log", "-1", "--format=%s")).toBe("Merge branch 'slice/pdf-export'");
+  });
+
+  it("copies only explicitly selected local files and reports names without values", async () => {
+    await setEnvFiles([".env", ".env.test.local", ".env.missing"]);
+    await moveTo("foundation");
+    await writeFile(join(root, ".env.test.local"), "TEST_KEY=private-value\n");
+    await writeFile(join(root, ".env.production"), "PROD_KEY=private-value\n");
+    const { output, value } = await captureOutput(() => slice(options("start", "local")));
+    const worktree = slicePath(root, "local");
+    expect(value).toBe(0);
+    expect(await readFile(join(worktree, ".env"), "utf8")).toBe("API_KEY=local\n");
+    expect(await readFile(join(worktree, ".env.test.local"), "utf8")).toBe("TEST_KEY=private-value\n");
+    expect(existsSync(join(worktree, ".env.production"))).toBe(false);
+    expect(existsSync(join(worktree, ".env.missing"))).toBe(false);
+    expect(output).toContain("Copied local config: .env.test.local");
+    expect(output).toContain("Skipped .env.missing");
+    expect(output).not.toContain("private-value");
+  });
+
+  it("skips files unless Git ignores them in both worktrees and preserves tracked files", async () => {
+    await setEnvFiles([".env.main", ".env.slice", ".env.tracked"]);
+    await appendFile(join(root, ".gitignore"), "\n!.env.slice\n");
+    await writeFile(join(root, ".env.tracked"), "placeholder\n");
+    run(root, "add", "-f", ".env.tracked");
+    await moveTo("foundation");
+    await appendFile(join(root, ".gitignore"), ".env.slice\n!.env.main\n");
+    for (const file of [".env.main", ".env.slice", ".env.tracked"]) {
+      await writeFile(join(root, file), "private-value\n");
+    }
+    expect(await slice(options("start", "ignored"))).toBe(0);
+    const worktree = slicePath(root, "ignored");
+    expect(existsSync(join(worktree, ".env.main"))).toBe(false);
+    expect(existsSync(join(worktree, ".env.slice"))).toBe(false);
+    expect((await readFile(join(worktree, ".env.tracked"), "utf8")).trim()).toBe("placeholder");
+  });
+
+  it("skips directories and symbolic links", async () => {
+    await setEnvFiles([".env.directory", ".env.link"]);
+    await moveTo("foundation");
+    await mkdir(join(root, ".env.directory"));
+    const windows = process.platform === "win32";
+    await symlink(windows ? root : join(root, ".env"), join(root, ".env.link"), windows ? "junction" : "file");
+    const { output } = await captureOutput(() => slice(options("start", "links")));
+    const worktree = slicePath(root, "links");
+    expect(existsSync(join(worktree, ".env.directory"))).toBe(false);
+    expect(existsSync(join(worktree, ".env.link"))).toBe(false);
+    expect(output).toContain("Skipped .env.link");
+  });
+
+  it("rejects invalid names before creating the branch or worktree", async () => {
+    await moveTo("foundation");
+    await setEnvFiles([".env", ".env.*"]);
+    await expect(slice(options("start", "invalid"))).rejects.toThrow(/slices.copyEnvFiles/);
+    expect(existsSync(slicePath(root, "invalid"))).toBe(false);
+    expect(run(root, "branch", "--list", "slice/*")).toBe("");
   });
 
   it("does not finish a slice with uncommitted work", async () => {

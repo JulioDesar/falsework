@@ -119,7 +119,22 @@ npx @falsework/cli slice finish pdf-export     # verifies: committed, spec compl
 npx @falsework/cli slice finish pdf-export --merge   # human: merge, remove worktree and branch
 ```
 
-`slice start` copies your local `.env` files into the worktree. Install dependencies there before running the project. Delivery cannot end while a slice is open.
+Install dependencies in the worktree before running the project. Delivery cannot end while a slice is open.
+
+### Local environment files
+
+By default, `slice start` and the MCP tool `slice_start` copy no local environment files. This also applies to existing projects without `slices.copyEnvFiles`. To opt in, list the development files you want in each new worktree in `project.yaml`.
+
+```yaml
+slices:
+  copyEnvFiles:
+    - .env.development
+    - .env.test.local
+```
+
+Use exact names in the project root. Choose `.env` or `.env` followed by dot-separated suffixes containing letters, digits, underscores or hyphens. Paths, wildcards and `.env.example` are invalid. Git checks out tracked files such as `.env.example` itself.
+
+Falsework copies a listed file only if it is a regular file and Git ignores it in both worktrees. It skips missing files, symbolic links and existing destinations. Each selected file is copied in full, so keep production credentials out of these files. Set `copyEnvFiles: []` to disable copying for future slices.
 
 ## Rules enforced in CI
 
